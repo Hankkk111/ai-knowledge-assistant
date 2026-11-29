@@ -18,13 +18,18 @@ export const DB_QUERY_TIMEOUT_MS = 10_000;
  * the local Docker defaults from the README. An invalid DB_PORT (anything but
  * a plain decimal integer in 1-65535, so also "0x1538" or "1e3") is ignored
  * instead of being passed to pg as NaN or as an unintended port.
+ * DB_HOST, DB_NAME and DB_USER are trimmed, and a blank value counts as
+ * unset: a stray space from an .env file or a Terraform variable would
+ * otherwise make pg look up " db.internal" (getaddrinfo ENOTFOUND) or log in
+ * as a user that does not exist. DB_PASSWORD is passed through untouched,
+ * since surrounding spaces can be part of a real password.
  */
 export function buildPoolConfig(env: NodeJS.ProcessEnv = process.env): PoolConfig {
   return {
-    host: env.DB_HOST || "localhost",
+    host: env.DB_HOST?.trim() || "localhost",
     port: parsePort(env.DB_PORT) ?? DEFAULT_DB_PORT,
-    database: env.DB_NAME || "ai_knowledge_assistant",
-    user: env.DB_USER || "postgres",
+    database: env.DB_NAME?.trim() || "ai_knowledge_assistant",
+    user: env.DB_USER?.trim() || "postgres",
     password: env.DB_PASSWORD || "postgres",
     connectionTimeoutMillis: DB_CONNECTION_TIMEOUT_MS,
     query_timeout: DB_QUERY_TIMEOUT_MS,

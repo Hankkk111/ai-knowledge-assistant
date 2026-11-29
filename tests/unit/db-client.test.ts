@@ -55,6 +55,22 @@ test("buildPoolConfig ignores surrounding whitespace in DB_PORT", () => {
   assert.equal(buildPoolConfig({ DB_PORT: " 5432 " }).port, 5432);
 });
 
+test("buildPoolConfig trims DB_HOST, DB_NAME and DB_USER and treats blank values as unset", () => {
+  const trimmed = buildPoolConfig({ DB_HOST: " db.internal\n", DB_NAME: " kb ", DB_USER: "\tapp " });
+  assert.equal(trimmed.host, "db.internal");
+  assert.equal(trimmed.database, "kb");
+  assert.equal(trimmed.user, "app");
+
+  const blank = buildPoolConfig({ DB_HOST: "  ", DB_NAME: " ", DB_USER: "\t" });
+  assert.equal(blank.host, "localhost");
+  assert.equal(blank.database, "ai_knowledge_assistant");
+  assert.equal(blank.user, "postgres");
+});
+
+test("buildPoolConfig keeps DB_PASSWORD exactly as given", () => {
+  assert.equal(buildPoolConfig({ DB_PASSWORD: " pass word " }).password, " pass word ");
+});
+
 test("an idle client error on the pool is logged instead of crashing the process", (t) => {
   const logged = t.mock.method(console, "error", () => {});
 
