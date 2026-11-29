@@ -15,6 +15,10 @@ permissions:
 jobs:
   test-lambda-deployment:
     runs-on: ubuntu-latest
+    # Every request has a 10-second timeout, so a run still going after a
+    # few minutes is stuck (e.g. on a hung download); don't let it hold a
+    # runner for GitHub's 6-hour default.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -33,6 +37,7 @@ jobs:
 
   test-ec2-deployment:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
