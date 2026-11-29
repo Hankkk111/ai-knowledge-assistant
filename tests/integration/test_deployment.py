@@ -22,9 +22,11 @@ def test_health_endpoint_returns_ok():
 
 def test_health_endpoint_response_time():
     """The /health endpoint should respond within an acceptable latency budget."""
-    start = time.time()
+    # perf_counter() is monotonic: time.time() follows the wall clock, so an
+    # NTP adjustment on the runner during the request could skew the result.
+    start = time.perf_counter()
     response = requests.get(f"{BASE_URL}/health", timeout=TIMEOUT_SECONDS)
-    elapsed_ms = (time.time() - start) * 1000
+    elapsed_ms = (time.perf_counter() - start) * 1000
     assert response.status_code == 200
     assert elapsed_ms < 2000, f"Health check took {elapsed_ms:.0f}ms, expected < 2000ms"
 
