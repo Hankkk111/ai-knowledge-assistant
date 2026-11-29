@@ -20,10 +20,15 @@ export function formatCharactersLeft(remaining: number): string {
  * UUIDs, which are too long to show next to every snippet, so only the first
  * block is kept (enough to tell documents apart in one answer); the full ID
  * stays available as a tooltip. IDs that aren't UUIDs are shown as they are.
+ * A blank ID would leave the snippet with no label at all, so it is shown as
+ * UNKNOWN_DOCUMENT_LABEL instead.
  */
+export const UNKNOWN_DOCUMENT_LABEL = "unknown document";
+
 export function formatDocumentLabel(documentId: string): string {
-  const match = /^([0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.exec(
-    documentId.trim()
-  );
-  return match ? match[1].toLowerCase() : documentId.trim();
+  const id = documentId.trim();
+  if (id === "") return UNKNOWN_DOCUMENT_LABEL;
+
+  const match = /^([0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.exec(id);
+  return match ? match[1].toLowerCase() : id;
 }

@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { formatCharactersLeft, formatDocumentLabel, formatMessageCount } from "./format";
+import {
+  UNKNOWN_DOCUMENT_LABEL,
+  formatCharactersLeft,
+  formatDocumentLabel,
+  formatMessageCount,
+} from "./format";
 
 describe("formatMessageCount", () => {
   test("shows ready before any messages", () => {
@@ -32,5 +37,10 @@ describe("formatDocumentLabel", () => {
 
   test("shows other IDs unchanged apart from surrounding whitespace", () => {
     expect(formatDocumentLabel(" handbook.pdf ")).toBe("handbook.pdf");
+  });
+
+  test("labels a blank ID as an unknown document instead of showing nothing", () => {
+    expect(formatDocumentLabel("")).toBe(UNKNOWN_DOCUMENT_LABEL);
+    expect(formatDocumentLabel("   ")).toBe(UNKNOWN_DOCUMENT_LABEL);
   });
 });
