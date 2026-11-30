@@ -106,6 +106,15 @@ describe("sendMessage", () => {
     await expect(sendMessage("hi")).rejects.toMatchObject({ status: 403, message: "Forbidden" });
   });
 
+  test("trims surrounding whitespace from the server's error message", async () => {
+    stubFetch(Response.json({ error: "  query is required\n" }, { status: 400 }));
+
+    await expect(sendMessage("")).rejects.toMatchObject({
+      status: 400,
+      message: "query is required",
+    });
+  });
+
   test.each([
     ["blank error and message fields", { error: "", message: " \n" }],
     ["non-string error and message fields", { error: { code: 1 }, message: 42 }],

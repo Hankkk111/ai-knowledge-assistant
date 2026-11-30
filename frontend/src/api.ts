@@ -59,8 +59,10 @@ async function readErrorMessage(res: Response): Promise<string> {
     const body = (await res.json()) as { error?: unknown; message?: unknown } | null;
     // Our API reports `{ "error": "..." }`. API Gateway's own responses (e.g.
     // a 429 when the stage is throttled) use `{ "message": "..." }` instead.
+    // The text is trimmed because a 400's reason is shown to the user as is,
+    // where a leading space or trailing newline would show up in the UI.
     for (const text of [body?.error, body?.message]) {
-      if (typeof text === "string" && text.trim()) return text;
+      if (typeof text === "string" && text.trim()) return text.trim();
     }
   } catch {
     // Non-JSON body (e.g. a gateway error page); fall through.
