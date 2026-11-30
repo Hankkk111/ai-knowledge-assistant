@@ -3,6 +3,7 @@ import { ApiError, RequestTimeoutError } from "./api";
 import {
   BUSY_MESSAGE,
   describeChatError,
+  formatBusyMessage,
   SERVER_ERROR_MESSAGE,
   TIMEOUT_MESSAGE,
   UNREACHABLE_MESSAGE,
@@ -41,6 +42,16 @@ describe("describeChatError", () => {
         new ApiError(503, "The assistant is busy right now. Please try again in a few seconds.")
       )
     ).toBe(BUSY_MESSAGE);
+  });
+
+  it("says how long to wait when a throttled response had a Retry-After", () => {
+    expect(describeChatError(new ApiError(503, "busy", 5))).toBe(
+      "The knowledge base is busy right now. Please wait 5 seconds and try again."
+    );
+    expect(describeChatError(new ApiError(429, "Too Many Requests", 1))).toBe(formatBusyMessage(1));
+    expect(formatBusyMessage(1)).toBe(
+      "The knowledge base is busy right now. Please wait 1 second and try again."
+    );
   });
 
   it("explains a timeout", () => {

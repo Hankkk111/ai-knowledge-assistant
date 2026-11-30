@@ -46,12 +46,29 @@ export interface ChatResponse {
  */
 export class ApiError extends Error {
   readonly status: number;
+  /** Seconds to wait before retrying, from a Retry-After header, if any. */
+  readonly retryAfterSeconds?: number;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, retryAfterSeconds?: number) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+/**
+ * Parses a Retry-After header given in seconds (the API sends one with its
+ * 503 when Bedrock is throttled; the CORS config exposes it to the browser).
+ * Only a plain whole number from 1 to 300 is used. The HTTP-date form, 0 and
+ * anything else return undefined so the UI falls back to a generic message
+ * rather than telling the user to wait an odd or very long time.
+ */
+export function parseRetryAfter(value: string | null): number | undefined {
+  const raw = value?.trim();
+  if (!raw || !/^\d+$/.test(raw)) return undefined;
+  const seconds = Number(raw);
+  return seconds >= 1 && seconds <= 300 ? seconds : undefined;
 }
 
 async function readErrorMessage(res: Response): Promise<string> {
@@ -130,7 +147,11 @@ export async function sendMessage(
   }
 
   if (!res.ok) {
-    throw new ApiError(res.status, await readErrorMessage(res));
+    throw new ApiError(
+      res.status,
+      await readErrorMessage(res),
+      parseRetryAfter(res.headers.get("Retry-After"))
+    );
   }
 
   // The timeout signal also covers reading the body, so a response whose

@@ -9,6 +9,16 @@ export const SERVER_ERROR_MESSAGE =
   "The knowledge base couldn't answer that right now. Please try again later.";
 
 /**
+ * Busy message for a throttled request whose response said how long to wait
+ * (Retry-After), so the user knows when a retry is worth trying.
+ */
+export function formatBusyMessage(seconds: number): string {
+  return `The knowledge base is busy right now. Please wait ${seconds} ${
+    seconds === 1 ? "second" : "seconds"
+  } and try again.`;
+}
+
+/**
  * Turns an error from sendMessage into the message shown under the chat.
  * 400 and 413 responses carry a specific reason from the API about the
  * question itself (e.g. the query is too long), so it is shown as is to tell
@@ -19,7 +29,8 @@ export const SERVER_ERROR_MESSAGE =
  * they get the generic "couldn't reach" message instead. 429 (API
  * Gateway throttling) and 503 (the API reporting Bedrock throttling) are
  * temporary, so they get a "busy, try again" message rather than API
- * Gateway's terse "Too Many Requests" or the generic failure. A 504 means
+ * Gateway's terse "Too Many Requests" or the generic failure; when the
+ * response carried a Retry-After, the message says how long to wait. A 504 means
  * the API was reached but the model took too long to answer (the API reports
  * a Bedrock model timeout that way), so it is reported like a client-side
  * timeout rather than as an unreachable API. Other 5xx statuses (the API's
@@ -30,7 +41,9 @@ export const SERVER_ERROR_MESSAGE =
  */
 export function describeChatError(err: unknown): string {
   if (err instanceof ApiError && (err.status === 429 || err.status === 503)) {
-    return BUSY_MESSAGE;
+    return err.retryAfterSeconds !== undefined
+      ? formatBusyMessage(err.retryAfterSeconds)
+      : BUSY_MESSAGE;
   }
   if (err instanceof ApiError && (err.status === 400 || err.status === 413)) {
     return err.message;

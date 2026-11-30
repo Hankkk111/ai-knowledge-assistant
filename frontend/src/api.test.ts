@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { ApiError, RequestTimeoutError, parseChatResponse, sendMessage } from "./api";
+import {
+  ApiError,
+  RequestTimeoutError,
+  parseChatResponse,
+  parseRetryAfter,
+  sendMessage,
+} from "./api";
 
 describe("parseChatResponse", () => {
   test("returns the answer and sources of a valid body", () => {
@@ -55,6 +61,24 @@ describe("parseChatResponse", () => {
   });
 });
 
+describe("parseRetryAfter", () => {
+  test.each([
+    ["5", 5],
+    [" 30 ", 30],
+    ["1", 1],
+    ["300", 300],
+  ])("reads %j as %d seconds", (value, seconds) => {
+    expect(parseRetryAfter(value)).toBe(seconds);
+  });
+
+  test.each([null, "", "0", "301", "-1", "2.5", "abc", "Wed, 21 Oct 2026 07:28:00 GMT"])(
+    "ignores %j",
+    (value) => {
+      expect(parseRetryAfter(value)).toBeUndefined();
+    }
+  );
+});
+
 describe("sendMessage", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -89,6 +113,14 @@ describe("sendMessage", () => {
     const error = await sendMessage("").catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 400, message: "query is required" });
+  });
+
+  test("reads Retry-After from a throttled response", async () => {
+    stubFetch(
+      Response.json({ error: "busy" }, { status: 503, headers: { "Retry-After": "5" } })
+    );
+
+    await expect(sendMessage("hi")).rejects.toMatchObject({ status: 503, retryAfterSeconds: 5 });
   });
 
   test("uses API Gateway's message field when there is no error field", async () => {
