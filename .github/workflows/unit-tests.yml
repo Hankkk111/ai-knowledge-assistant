@@ -20,6 +20,10 @@ permissions:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    # Install, build and tests finish in a couple of minutes; a run still going
+    # after 10 is stuck (e.g. a hung npm download or a test that never
+    # settles), so don't let it hold a runner for GitHub's 6-hour default.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -36,6 +40,7 @@ jobs:
 
   frontend-lint-and-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: frontend
@@ -56,6 +61,7 @@ jobs:
 
   shellcheck:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
 
