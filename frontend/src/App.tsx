@@ -7,6 +7,7 @@ import { dropFailedQuestion, isBlankQuery } from "./messages";
 
 // Show the remaining-characters hint once the query gets close to the limit.
 const LENGTH_HINT_THRESHOLD = MAX_QUERY_LENGTH - 200;
+const LENGTH_HINT_ID = "question-length-hint";
 
 export default function App() {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -17,6 +18,7 @@ export default function App() {
   // A blank question (including one of only zero-width characters) is
   // ignored on submit, so don't present the button as clickable for one.
   const canSubmit = !loading && !isBlankQuery(input);
+  const showLengthHint = input.length >= LENGTH_HINT_THRESHOLD;
 
   // Also follow the "searching…" indicator and the error message, which are
   // rendered below the last message: in a long conversation they would
@@ -132,6 +134,9 @@ export default function App() {
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask something…"
             aria-label="Question"
+            // Tie the input to the characters-left hint while it is shown,
+            // so screen readers announce the limit along with the field.
+            aria-describedby={showLengthHint ? LENGTH_HINT_ID : undefined}
             maxLength={MAX_QUERY_LENGTH}
             className="flex-1 bg-panel border border-white/10 rounded-sm px-4 py-2.5 text-paper placeholder:text-paper/30 outline-none focus:border-amber/50 transition-colors"
           />
@@ -143,8 +148,11 @@ export default function App() {
             Ask
           </button>
         </div>
-        {input.length >= LENGTH_HINT_THRESHOLD && (
-          <p className="max-w-2xl mx-auto mt-2 text-xs text-paper/50 font-mono text-right">
+        {showLengthHint && (
+          <p
+            id={LENGTH_HINT_ID}
+            className="max-w-2xl mx-auto mt-2 text-xs text-paper/50 font-mono text-right"
+          >
             {formatCharactersLeft(MAX_QUERY_LENGTH - input.length)}
           </p>
         )}
