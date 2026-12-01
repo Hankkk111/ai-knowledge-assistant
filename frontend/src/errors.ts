@@ -33,7 +33,10 @@ export function formatBusyMessage(seconds: number): string {
  * response carried a Retry-After, the message says how long to wait. A 504 means
  * the API was reached but the model took too long to answer (the API reports
  * a Bedrock model timeout that way), so it is reported like a client-side
- * timeout rather than as an unreachable API. Other 5xx statuses (the API's
+ * timeout rather than as an unreachable API. A 408 is a timeout too: the
+ * Node server on the EC2 deployment answers 408 when a request doesn't
+ * finish arriving within its request timeout, so it is reported the same way
+ * instead of as a misconfiguration. Other 5xx statuses (the API's
  * 502 when Bedrock or Postgres fails, or a 500) mean the API was reached but
  * could not answer, so they get a "try again later" message instead of
  * telling the user to check the API; the server's own text is still not
@@ -48,7 +51,10 @@ export function describeChatError(err: unknown): string {
   if (err instanceof ApiError && (err.status === 400 || err.status === 413)) {
     return err.message;
   }
-  if (err instanceof RequestTimeoutError || (err instanceof ApiError && err.status === 504)) {
+  if (
+    err instanceof RequestTimeoutError ||
+    (err instanceof ApiError && (err.status === 408 || err.status === 504))
+  ) {
     return TIMEOUT_MESSAGE;
   }
   if (err instanceof ApiError && err.status >= 500 && err.status < 600) {

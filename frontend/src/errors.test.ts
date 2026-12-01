@@ -64,6 +64,10 @@ describe("describeChatError", () => {
     );
   });
 
+  it("treats a 408 request timeout as a timeout, not an unreachable API", () => {
+    expect(describeChatError(new ApiError(408, "Request Timeout"))).toBe(TIMEOUT_MESSAGE);
+  });
+
   it("does not show the server's text for a 5xx response", () => {
     expect(describeChatError(new ApiError(500, "Internal server error"))).toBe(SERVER_ERROR_MESSAGE);
   });
