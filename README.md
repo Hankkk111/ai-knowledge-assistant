@@ -173,6 +173,8 @@ Exit codes: 0 when every check passes, 1 when any check fails (each failure is p
 - src/services/retrieval.ts, pgvector similarity search
 - src/db/client.ts, PostgreSQL connection
 - src/db/schema.sql, table and index definitions
+- src/types/index.ts, document chunk and /chat request/response types
+- frontend/src/main.tsx, frontend entry point (mounts App)
 - frontend/src/App.tsx, chat UI
 - frontend/src/api.ts, API client and base URL selection
 - frontend/src/errors.ts, maps API, timeout and network errors to the message shown in the chat
