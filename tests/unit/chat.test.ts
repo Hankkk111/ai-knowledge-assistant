@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { Request, Response } from "express";
 import {
   buildSnippet,
+  CHUNK_SEPARATOR,
   createChatHandler,
   dedupeChunks,
   isModelTimeoutError,
@@ -87,7 +88,24 @@ describe("POST /chat handler", () => {
     });
     assert.equal(
       calls.generateAnswer[0][1],
-      `Refunds are processed within 5 business days.\n\n${"x".repeat(300)}`
+      `Refunds are processed within 5 business days.${CHUNK_SEPARATOR}${"x".repeat(300)}`
+    );
+  });
+
+  test("separates chunks in the context and trims the space around each one", async () => {
+    const { deps, calls } = fakeDeps({
+      findRelevantChunks: async () => [
+        chunk("doc-a", "\nRefunds take 5 days.\n\n"),
+        chunk("doc-b", "Shipping is free.\n"),
+      ],
+    });
+    const { res } = mockResponse();
+
+    await createChatHandler(deps)(mockRequest({ query: "refunds?" }), res);
+
+    assert.equal(
+      calls.generateAnswer[0][1],
+      "Refunds take 5 days.\n\n---\n\nShipping is free."
     );
   });
 

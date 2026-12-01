@@ -92,6 +92,13 @@ export function dedupeChunks<T extends { documentId: string; content: string }>(
   });
 }
 
+// Placed between retrieved chunks in the context sent to the model. Chunks
+// often end mid-section and contain blank lines of their own, so joining
+// them with only a blank line made separate passages (possibly from
+// different documents) read as one continuous text, and the model could
+// stitch a sentence from one chunk onto an unrelated one.
+export const CHUNK_SEPARATOR = "\n\n---\n\n";
+
 // Seconds a client should wait before retrying after Bedrock throttled us.
 export const THROTTLED_RETRY_AFTER_SECONDS = 5;
 
@@ -209,7 +216,7 @@ export function createChatHandler(
         return;
       }
 
-      const context = chunks.map((c) => c.content).join("\n\n");
+      const context = chunks.map((c) => c.content.trim()).join(CHUNK_SEPARATOR);
       const answer = await deps.generateAnswer(trimmedQuery, context);
 
       const response: ChatResponse = {
