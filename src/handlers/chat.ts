@@ -73,15 +73,19 @@ export function buildSnippet(content: string, maxLength: number = SNIPPET_LENGTH
 
 /**
  * Drops chunks whose document and text repeat an earlier chunk (ignoring
- * whitespace differences), keeping the first, i.e. most relevant, copy.
- * Re-ingesting a document without deleting its old rows stores every chunk
- * twice; both copies are retrieved together, which repeats the same text in
- * the prompt and lists the same source twice in the response.
+ * whitespace differences and the soft hyphens, zero-width spaces and byte
+ * order marks that buildSnippet removes), keeping the first, i.e. most
+ * relevant, copy. Re-ingesting a document without deleting its old rows
+ * stores every chunk twice; both copies are retrieved together, which repeats
+ * the same text in the prompt and lists the same source twice in the
+ * response. A re-extraction that differs only in those invisible characters
+ * would otherwise slip through and show two identical-looking snippets.
  */
 export function dedupeChunks<T extends { documentId: string; content: string }>(chunks: T[]): T[] {
   const seen = new Set<string>();
   return chunks.filter((c) => {
-    const key = `${c.documentId}\u0000${c.content.replace(/\s+/g, " ").trim()}`;
+    const text = c.content.replace(INVISIBLE_BREAK_CHARS, "").replace(/\s+/g, " ").trim();
+    const key = `${c.documentId}\u0000${text}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

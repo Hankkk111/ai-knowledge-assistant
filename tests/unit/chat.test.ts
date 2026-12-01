@@ -451,6 +451,15 @@ describe("dedupeChunks", () => {
     assert.equal(result[0], first);
   });
 
+  test("treats copies that differ only in soft hyphens, zero-width spaces or BOMs as repeats", () => {
+    const first = chunk("doc-a", "Refunds take five business days.");
+    const result = dedupeChunks([
+      first,
+      chunk("doc-a", "\uFEFFRe\u00ADfunds take five\u200B business days."),
+    ]);
+    assert.deepEqual(result, [first]);
+  });
+
   test("keeps identical text that comes from different documents", () => {
     const result = dedupeChunks([chunk("doc-a", "Same."), chunk("doc-b", "Same.")]);
     assert.equal(result.length, 2);
