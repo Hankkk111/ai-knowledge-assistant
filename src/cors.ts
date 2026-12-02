@@ -8,6 +8,29 @@ export type AllowedOrigins = "*" | string[];
 export const CORS_MAX_AGE_SECONDS = 600;
 
 /**
+ * Reduces one CORS_ALLOWED_ORIGINS entry to the form a browser sends in its
+ * Origin header. An http(s) URL is parsed and only its origin kept, so the
+ * scheme and host are lowercased, a default port (`:443` for https, `:80`
+ * for http) is dropped and any path is removed: `https://app.example.com:443`
+ * or `https://app.example.com/index.html` would otherwise never equal the
+ * browser's `https://app.example.com`, and every request from it would be
+ * blocked. Anything that doesn't parse as an http(s) URL is only trimmed,
+ * stripped of trailing slashes and lowercased, as before.
+ */
+export function normalizeOrigin(entry: string): string {
+  const trimmed = entry.trim();
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol === "https:" || url.protocol === "http:") {
+      return url.origin;
+    }
+  } catch {
+    // Not a URL; fall through to the plain normalization.
+  }
+  return trimmed.replace(/\/+$/, "").toLowerCase();
+}
+
+/**
  * Reads CORS_ALLOWED_ORIGINS, a comma-separated list of origins such as
  * `https://example.cloudfront.net,http://localhost:5173`. Unset, blank or
  * `*` allows any origin: the API is public, takes no cookies or credentials,
@@ -24,7 +47,7 @@ export function resolveAllowedOrigins(env: NodeJS.ProcessEnv = process.env): All
 
   const origins = raw
     .split(",")
-    .map((origin) => origin.trim().replace(/\/+$/, "").toLowerCase())
+    .map(normalizeOrigin)
     .filter((origin) => origin.length > 0);
 
   return origins.length > 0 ? origins : "*";

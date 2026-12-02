@@ -34,6 +34,23 @@ describe("resolveAllowedOrigins", () => {
     );
   });
 
+  test("drops default ports and paths so entries match the browser's Origin", () => {
+    assert.deepEqual(
+      resolveAllowedOrigins({
+        CORS_ALLOWED_ORIGINS:
+          "https://app.example.com:443,http://localhost:80/,https://cdn.example.com/index.html",
+      }),
+      ["https://app.example.com", "http://localhost", "https://cdn.example.com"]
+    );
+  });
+
+  test("keeps non-default ports", () => {
+    assert.deepEqual(
+      resolveAllowedOrigins({ CORS_ALLOWED_ORIGINS: "https://app.example.com:8443" }),
+      ["https://app.example.com:8443"]
+    );
+  });
+
   test("falls back to any origin when the list has no entries", () => {
     assert.equal(resolveAllowedOrigins({ CORS_ALLOWED_ORIGINS: " , ," }), "*");
   });
