@@ -166,6 +166,16 @@ describe("sendMessage", () => {
     await expect(sendMessage("hi")).rejects.toMatchObject({
       status: 502,
       message: "Request failed: 502",
+      hasServerMessage: false,
+    });
+  });
+
+  test("marks an error whose body gave a reason as carrying the server's message", async () => {
+    stubFetch(Response.json({ error: "query is required" }, { status: 400 }));
+
+    await expect(sendMessage("hi")).rejects.toMatchObject({
+      status: 400,
+      hasServerMessage: true,
     });
   });
 

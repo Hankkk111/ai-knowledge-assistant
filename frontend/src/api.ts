@@ -42,18 +42,28 @@ export interface ChatResponse {
 
 /**
  * Error thrown when the API responds with a non-2xx status. `message` holds
- * the server's `{ "error": "..." }` text when the body provides one.
+ * the server's `{ "error": "..." }` text when the body provides one;
+ * otherwise it is a generic "Request failed: <status>" and
+ * `hasServerMessage` is false.
  */
 export class ApiError extends Error {
   readonly status: number;
   /** Seconds to wait before retrying, from a Retry-After header, if any. */
   readonly retryAfterSeconds?: number;
+  /** False when the response body carried no error text of its own. */
+  readonly hasServerMessage: boolean;
 
-  constructor(status: number, message: string, retryAfterSeconds?: number) {
+  constructor(
+    status: number,
+    message: string,
+    retryAfterSeconds?: number,
+    hasServerMessage: boolean = true
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.retryAfterSeconds = retryAfterSeconds;
+    this.hasServerMessage = hasServerMessage;
   }
 }
 
@@ -71,7 +81,7 @@ export function parseRetryAfter(value: string | null): number | undefined {
   return seconds >= 1 && seconds <= 300 ? seconds : undefined;
 }
 
-async function readErrorMessage(res: Response): Promise<string> {
+async function readErrorMessage(res: Response): Promise<string | undefined> {
   try {
     const body = (await res.json()) as { error?: unknown; message?: unknown } | null;
     // Our API reports `{ "error": "..." }`. API Gateway's own responses (e.g.
@@ -84,7 +94,7 @@ async function readErrorMessage(res: Response): Promise<string> {
   } catch {
     // Non-JSON body (e.g. a gateway error page); fall through.
   }
-  return `Request failed: ${res.status}`;
+  return undefined;
 }
 
 // Text with nothing visible in it: only whitespace and invisible format
@@ -147,10 +157,12 @@ export async function sendMessage(
   }
 
   if (!res.ok) {
+    const serverMessage = await readErrorMessage(res);
     throw new ApiError(
       res.status,
-      await readErrorMessage(res),
-      parseRetryAfter(res.headers.get("Retry-After"))
+      serverMessage ?? `Request failed: ${res.status}`,
+      parseRetryAfter(res.headers.get("Retry-After")),
+      serverMessage !== undefined
     );
   }
 

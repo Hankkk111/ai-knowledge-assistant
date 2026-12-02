@@ -7,6 +7,8 @@ export const UNREACHABLE_MESSAGE =
   "Couldn't reach the knowledge base. Check the API and try again.";
 export const SERVER_ERROR_MESSAGE =
   "The knowledge base couldn't answer that right now. Please try again later.";
+export const REJECTED_QUESTION_MESSAGE =
+  "The knowledge base couldn't accept that question. Please edit it and try again.";
 
 /**
  * Busy message for a throttled request whose response said how long to wait
@@ -22,7 +24,9 @@ export function formatBusyMessage(seconds: number): string {
  * Turns an error from sendMessage into the message shown under the chat.
  * 400 and 413 responses carry a specific reason from the API about the
  * question itself (e.g. the query is too long), so it is shown as is to tell
- * the user what to change. Other 4xx statuses (401/403 from API Gateway, a
+ * the user what to change; when the response gave no reason (e.g. a
+ * non-JSON body from a proxy), a generic "edit it and try again" message is
+ * shown instead of "Request failed: 400". Other 4xx statuses (401/403 from API Gateway, a
  * 404 or 405 when VITE_API_BASE points at the wrong path, 415) mean the app
  * is misconfigured, not that the question is wrong; their text ("Not Found",
  * "Forbidden", "route not found: POST /chat") means nothing to the user, so
@@ -49,7 +53,7 @@ export function describeChatError(err: unknown): string {
       : BUSY_MESSAGE;
   }
   if (err instanceof ApiError && (err.status === 400 || err.status === 413)) {
-    return err.message;
+    return err.hasServerMessage ? err.message : REJECTED_QUESTION_MESSAGE;
   }
   if (
     err instanceof RequestTimeoutError ||

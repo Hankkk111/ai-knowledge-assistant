@@ -3,6 +3,7 @@ import { ApiError, RequestTimeoutError } from "./api";
 import {
   BUSY_MESSAGE,
   describeChatError,
+  REJECTED_QUESTION_MESSAGE,
   formatBusyMessage,
   SERVER_ERROR_MESSAGE,
   TIMEOUT_MESSAGE,
@@ -20,6 +21,14 @@ describe("describeChatError", () => {
     expect(describeChatError(new ApiError(413, "request body is too large"))).toBe(
       "request body is too large"
     );
+  });
+
+  it("does not show a bare status code when a 400 or 413 gave no reason", () => {
+    for (const status of [400, 413]) {
+      expect(
+        describeChatError(new ApiError(status, `Request failed: ${status}`, undefined, false))
+      ).toBe(REJECTED_QUESTION_MESSAGE);
+    }
   });
 
   it("does not show routing or auth errors from the gateway as if the question were wrong", () => {
