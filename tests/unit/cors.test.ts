@@ -7,6 +7,7 @@ import app from "../../src/app";
 import {
   CORS_MAX_AGE_SECONDS,
   createCorsMiddleware,
+  normalizeOrigin,
   resolveAllowedOrigins,
   type AllowedOrigins,
 } from "../../src/cors";
@@ -53,6 +54,19 @@ describe("resolveAllowedOrigins", () => {
 
   test("falls back to any origin when the list has no entries", () => {
     assert.equal(resolveAllowedOrigins({ CORS_ALLOWED_ORIGINS: " , ," }), "*");
+  });
+});
+
+describe("normalizeOrigin", () => {
+  test("keeps only the origin of an http(s) URL", () => {
+    assert.equal(normalizeOrigin(" HTTPS://App.Example.com:443/path?x=1 "), "https://app.example.com");
+    assert.equal(normalizeOrigin("http://localhost:5173/"), "http://localhost:5173");
+  });
+
+  test("trims and lowercases entries that are not http(s) URLs", () => {
+    assert.equal(normalizeOrigin(" Chrome-Extension://AbCdEf/ "), "chrome-extension://abcdef");
+    assert.equal(normalizeOrigin("NULL"), "null");
+    assert.equal(normalizeOrigin("  "), "");
   });
 });
 
