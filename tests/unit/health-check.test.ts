@@ -95,6 +95,20 @@ describe("scripts/health-check.sh /health check", () => {
     assert.match(output, /did not report status=ok/);
   });
 
+  test("quotes the body on one line when it reports another status", async () => {
+    const { code, output } = await runAgainst('{"status":\n"degraded"}');
+    assert.equal(code, 1);
+    assert.match(output, /\(got: \{"status": "degraded"\}\)/);
+  });
+
+  test("cuts a long body down to a short preview in the failure message", async () => {
+    const page = `<html>${"x".repeat(5000)}</html>`;
+    const { code, output } = await runAgainst(page);
+    assert.equal(code, 1);
+    assert.match(output, new RegExp(`\\(got: <html>x{194}\\.\\.\\.\\)`));
+    assert.doesNotMatch(output, /<\/html>/);
+  });
+
   test("fails with HTTP 000 when nothing is listening", async () => {
     // Bind and release a port so the request is refused rather than hanging.
     const server = createServer();

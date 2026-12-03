@@ -19,6 +19,7 @@ while [[ "$BASE_URL" == */ ]]; do
   BASE_URL="${BASE_URL%/}"
 done
 DISK_THRESHOLD_PERCENT=85
+BODY_PREVIEW_BYTES=200
 SERVICE_NAME="ai-knowledge-assistant"
 CHECK_SERVICE=false
 
@@ -77,7 +78,13 @@ else
   # {"status": "ok"} is just as healthy as the compact one this API sends.
   STATUS_FIELD=$(grep -oE '"status"[[:space:]]*:[[:space:]]*"[^"]*"' "$RESPONSE_FILE" | sed -E 's/.*"([^"]*)"$/\1/' || echo "")
   if [[ "$STATUS_FIELD" != "ok" ]]; then
-    fail "Health endpoint body did not report status=ok (got: $(cat "$RESPONSE_FILE"))"
+    # Quote at most BODY_PREVIEW_BYTES of the body, on one line: a proxy's
+    # HTML error page answered with 200 would otherwise flood the log.
+    BODY_PREVIEW=$(head -c "$BODY_PREVIEW_BYTES" "$RESPONSE_FILE" | tr '\r\n' '  ')
+    if [[ $(wc -c < "$RESPONSE_FILE") -gt "$BODY_PREVIEW_BYTES" ]]; then
+      BODY_PREVIEW="${BODY_PREVIEW}..."
+    fi
+    fail "Health endpoint body did not report status=ok (got: ${BODY_PREVIEW})"
   else
     log "OK: health endpoint responding normally"
   fi
