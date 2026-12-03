@@ -131,7 +131,7 @@ The chat UI gives up on a /chat request after 45 seconds (REQUEST_TIMEOUT_MS in 
 
 | Failure | Message shown |
 | --- | --- |
-| 400 or 413 | The API's own `error` text, e.g. `query must be at most 2000 characters (got N)`; if the response has none (e.g. a non-JSON body from a proxy), the knowledge base couldn't accept the question, edit it and try again |
+| 400 or 413 | The API's own `error` text, e.g. `query must be at most 2000 characters (got N)`; if the response has none (e.g. a non-JSON body from a proxy, or error text made only of whitespace or invisible characters such as zero-width spaces), the knowledge base couldn't accept the question, edit it and try again |
 | 429 or 503 | The knowledge base is busy, wait N seconds and try again (N from the `Retry-After` header when it is a whole number from 1 to 300, otherwise "a few seconds") |
 | 408 or 504, or no response within 45 seconds | The knowledge base took too long to answer |
 | Other 5xx (e.g. the 502 when Bedrock or Postgres fails) | The knowledge base couldn't answer right now, try again later |
