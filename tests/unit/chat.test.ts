@@ -369,6 +369,10 @@ describe("isThrottlingError", () => {
     assert.equal(isThrottlingError(Object.assign(new Error("slow down"), { name: "ThrottlingException" })), true);
   });
 
+  test("recognises a model that is not ready yet by name", () => {
+    assert.equal(isThrottlingError(Object.assign(new Error("loading"), { name: "ModelNotReadyException" })), true);
+  });
+
   test("recognises any SDK error with HTTP status 429", () => {
     assert.equal(isThrottlingError({ name: "ServiceQuotaExceededException", $metadata: { httpStatusCode: 429 } }), true);
   });
