@@ -81,25 +81,27 @@ export function parseRetryAfter(value: string | null): number | undefined {
   return seconds >= 1 && seconds <= 300 ? seconds : undefined;
 }
 
+// Text with nothing visible in it: only whitespace and invisible format
+// characters such as a zero-width space (U+200B), which trim() leaves in place.
+const BLANK_TEXT = /^[\s\p{Cf}]*$/u;
+
 async function readErrorMessage(res: Response): Promise<string | undefined> {
   try {
     const body = (await res.json()) as { error?: unknown; message?: unknown } | null;
     // Our API reports `{ "error": "..." }`. API Gateway's own responses (e.g.
     // a 429 when the stage is throttled) use `{ "message": "..." }` instead.
     // The text is trimmed because a 400's reason is shown to the user as is,
-    // where a leading space or trailing newline would show up in the UI.
+    // where a leading space or trailing newline would show up in the UI. Text
+    // made only of invisible characters (e.g. a zero-width space) counts as
+    // no message, or the UI would show an empty-looking error.
     for (const text of [body?.error, body?.message]) {
-      if (typeof text === "string" && text.trim()) return text.trim();
+      if (typeof text === "string" && !BLANK_TEXT.test(text)) return text.trim();
     }
   } catch {
     // Non-JSON body (e.g. a gateway error page); fall through.
   }
   return undefined;
 }
-
-// Text with nothing visible in it: only whitespace and invisible format
-// characters such as a zero-width space (U+200B), which trim() leaves in place.
-const BLANK_TEXT = /^[\s\p{Cf}]*$/u;
 
 /**
  * Checks that a successful /chat body has the expected shape before the UI

@@ -149,6 +149,7 @@ describe("sendMessage", () => {
 
   test.each([
     ["blank error and message fields", { error: "", message: " \n" }],
+    ["error and message fields of only zero-width spaces", { error: "\u200b", message: " \u200b\n" }],
     ["non-string error and message fields", { error: { code: 1 }, message: 42 }],
     ["a JSON null body", null],
   ])("falls back to the status code for %s", async (_name, body) => {
