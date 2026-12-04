@@ -111,8 +111,10 @@ app.use((err: HttpError, _req: Request, res: Response, next: NextFunction) => {
     return;
   }
 
+  // Name the limit so a client building bodies programmatically knows how
+  // far over it is, instead of guessing.
   if (err.type === "entity.too.large") {
-    res.status(413).json({ error: "request body is too large" });
+    res.status(413).json({ error: `request body is too large (limit ${JSON_BODY_LIMIT})` });
     return;
   }
 

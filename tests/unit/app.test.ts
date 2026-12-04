@@ -61,7 +61,7 @@ describe("app error handling", () => {
   test("oversized JSON body returns a 413 JSON error", async () => {
     const res = await postChat(JSON.stringify({ query: "x".repeat(20 * 1024) }));
     assert.equal(res.status, 413);
-    assert.deepEqual(await res.json(), { error: "request body is too large" });
+    assert.deepEqual(await res.json(), { error: "request body is too large (limit 16kb)" });
   });
 
   test("a maximum-length query fully escaped as \\uXXXX fits within the body limit", async () => {

@@ -113,7 +113,7 @@ Up to 5 of the most similar chunks are retrieved. Chunks with no visible text (e
 | Status | When |
 | --- | --- |
 | 400 | `query` missing or blank, including one made only of invisible characters such as zero-width spaces (`query is required`), not a string (`query must be a string`) or longer than 2000 characters (`query must be at most 2000 characters (got N)`, where N is the length after trimming and removing those invisible characters); body is not valid JSON (`request body must be valid JSON`) or is valid JSON but not a JSON object (`request body must be a JSON object`, e.g. a top-level array, string or `null`) |
-| 413 | Request body is larger than the 16 KB JSON limit (far above the largest valid query) |
+| 413 | Request body is larger than the 16 KB JSON limit, far above the largest valid query (`request body is too large (limit 16kb)`) |
 | 415 | Non-empty body sent without a `Content-Type: application/json` header (a request with no body at all gets the 400 `query is required` instead), or with a charset that is not a UTF encoding (`unsupported charset "LATIN1"` for `application/json; charset=latin1`) |
 | 404 | Unknown route |
 | 405 | Known route called with the wrong method (e.g. `GET /chat`); the `Allow` header lists the supported ones |
