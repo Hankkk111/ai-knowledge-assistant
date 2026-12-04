@@ -35,7 +35,7 @@ Frontend, runs on localhost:5173:
     npm install
     npm run dev
 
-In dev mode the frontend sends /chat and /health to the Vite dev server, which proxies them to the local backend on localhost:3000 (set API_PROXY_TARGET to proxy elsewhere). Production builds (npm run build) call the deployed API. Set VITE_API_BASE to point either mode at a specific API URL instead.
+In dev mode the frontend sends /chat and /health to the Vite dev server, which proxies them to the local backend on localhost:3000 (set API_PROXY_TARGET to proxy elsewhere). Production builds (npm run build) call the deployed API. Set VITE_API_BASE to point either mode at a specific API URL instead (e.g. `VITE_API_BASE=http://localhost:4000 npm run dev`); surrounding whitespace and trailing slashes are ignored, and an empty value makes requests use relative paths.
 
 Database, requires Docker:
 
