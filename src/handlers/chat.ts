@@ -188,7 +188,12 @@ export function createChatHandler(
       return;
     }
 
-    const trimmedQuery = query.trim();
+    // Soft hyphens, zero-width spaces and BOMs pasted along with the question
+    // (e.g. copied from a PDF) are dropped too: inside a word ("re\u00ADfund")
+    // they split it into different tokens, so the embedding would no longer
+    // match the chunks that mention the plain word, and the model would be
+    // asked about text that differs from what the user sees.
+    const trimmedQuery = query.replace(INVISIBLE_BREAK_CHARS, "").trim();
 
     // Say how long the query was, so a client that built it programmatically
     // (e.g. by pasting a document in) knows how much to cut.

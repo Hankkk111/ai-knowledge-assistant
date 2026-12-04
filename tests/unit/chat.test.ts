@@ -178,7 +178,31 @@ describe("POST /chat handler", () => {
     await createChatHandler(deps)(mockRequest({ query: "\u200bhello" }), res);
 
     assert.equal(captured.statusCode, 200);
-    assert.deepEqual(calls.embedText, ["\u200bhello"]);
+    assert.deepEqual(calls.embedText, ["hello"]);
+  });
+
+  test("removes soft hyphens, zero-width spaces and BOMs before embedding and generating", async () => {
+    const { deps, calls } = fakeDeps();
+    const { res, captured } = mockResponse();
+
+    await createChatHandler(deps)(
+      mockRequest({ query: "\ufeffHow long do re\u00adfunds take?\u200b " }),
+      res
+    );
+
+    assert.equal(captured.statusCode, 200);
+    assert.deepEqual(calls.embedText, ["How long do refunds take?"]);
+    assert.equal(calls.generateAnswer[0][0], "How long do refunds take?");
+  });
+
+  test("keeps zero-width joiners, which change how emoji render", async () => {
+    const { deps, calls } = fakeDeps();
+    const { res } = mockResponse();
+    const family = "\u{1F468}\u200d\u{1F469}\u200d\u{1F467}";
+
+    await createChatHandler(deps)(mockRequest({ query: `what does ${family} mean?` }), res);
+
+    assert.deepEqual(calls.embedText, [`what does ${family} mean?`]);
   });
 
   for (const [label, body] of [
