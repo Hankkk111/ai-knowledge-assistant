@@ -7,10 +7,16 @@ const DEPLOYED_API_BASE = "https://xum7phmpeg.execute-api.us-east-1.amazonaws.co
  * production builds call the deployed API, and `npm run dev` uses relative
  * paths so the Vite dev server can proxy them to the local backend (see
  * vite.config.ts), which avoids CORS and keeps local testing off the live API.
+ * The value is trimmed: a trailing space or newline (easy to pick up from an
+ * .env file or a CI secret) would otherwise end up between the host and
+ * "/chat", making every request fail as an invalid URL. Trailing slashes are
+ * dropped so the path doesn't start with "//".
  */
-const API_BASE = (
-  import.meta.env.VITE_API_BASE ?? (import.meta.env.DEV ? "" : DEPLOYED_API_BASE)
-).replace(/\/+$/, "");
+export function resolveApiBase(configured: string | undefined, dev: boolean): string {
+  return (configured ?? (dev ? "" : DEPLOYED_API_BASE)).trim().replace(/\/+$/, "");
+}
+
+const API_BASE = resolveApiBase(import.meta.env.VITE_API_BASE, import.meta.env.DEV);
 
 /**
  * Longest query the API accepts (MAX_QUERY_LENGTH in src/handlers/chat.ts).

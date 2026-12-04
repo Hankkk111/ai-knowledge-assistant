@@ -4,6 +4,7 @@ import {
   RequestTimeoutError,
   parseChatResponse,
   parseRetryAfter,
+  resolveApiBase,
   sendMessage,
 } from "./api";
 
@@ -229,5 +230,30 @@ describe("sendMessage", () => {
 
     const error = await sendMessage("hi", 10).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(RequestTimeoutError);
+  });
+});
+
+describe("resolveApiBase", () => {
+  test("uses relative paths in dev mode when VITE_API_BASE is unset", () => {
+    expect(resolveApiBase(undefined, true)).toBe("");
+  });
+
+  test("uses the deployed API in production builds when VITE_API_BASE is unset", () => {
+    expect(resolveApiBase(undefined, false)).toMatch(/^https:\/\/[^/\s]+$/);
+  });
+
+  test("prefers VITE_API_BASE in either mode", () => {
+    expect(resolveApiBase("http://localhost:4000", false)).toBe("http://localhost:4000");
+    expect(resolveApiBase("http://localhost:4000", true)).toBe("http://localhost:4000");
+  });
+
+  test("trims surrounding whitespace and trailing slashes", () => {
+    expect(resolveApiBase("  https://api.example.com/prod//\n", false)).toBe(
+      "https://api.example.com/prod"
+    );
+  });
+
+  test("treats a whitespace-only value like an empty one (relative paths)", () => {
+    expect(resolveApiBase(" ", false)).toBe("");
   });
 });
