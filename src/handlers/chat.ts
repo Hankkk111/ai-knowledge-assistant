@@ -92,6 +92,30 @@ export function dedupeChunks<T extends { documentId: string; content: string }>(
   });
 }
 
+/**
+ * Builds the `sources` list for a response: one entry per chunk, in
+ * retrieval order, with its snippet. Two different chunks of the same
+ * document can still produce the same snippet, e.g. when the chunker
+ * prepends the document or section title to every chunk, or when they only
+ * differ after the first SNIPPET_LENGTH characters. Those entries would look
+ * identical in the UI (same document, same text), so only the first, most
+ * relevant one is kept. All of the chunks are still sent to the model.
+ */
+export function buildSources(
+  chunks: Array<{ documentId: string; content: string }>
+): ChatResponse["sources"] {
+  const seen = new Set<string>();
+  const sources: ChatResponse["sources"] = [];
+  for (const c of chunks) {
+    const snippet = buildSnippet(c.content);
+    const key = `${c.documentId}\u0000${snippet}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    sources.push({ documentId: c.documentId, snippet });
+  }
+  return sources;
+}
+
 // Placed between retrieved chunks in the context sent to the model. Chunks
 // often end mid-section and contain blank lines of their own, so joining
 // them with only a blank line made separate passages (possibly from
@@ -230,10 +254,7 @@ export function createChatHandler(
 
       const response: ChatResponse = {
         answer,
-        sources: chunks.map((c) => ({
-          documentId: c.documentId,
-          snippet: buildSnippet(c.content),
-        })),
+        sources: buildSources(chunks),
       };
 
       res.json(response);

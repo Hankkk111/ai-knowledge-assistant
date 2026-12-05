@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { Request, Response } from "express";
 import {
   buildSnippet,
+  buildSources,
   CHUNK_SEPARATOR,
   createChatHandler,
   dedupeChunks,
@@ -524,5 +525,50 @@ describe("dedupeChunks", () => {
 
     assert.equal(calls.generateAnswer[0][1], "Refunds take 5 days.");
     assert.equal((captured.body as { sources: unknown[] }).sources.length, 1);
+  });
+});
+
+describe("buildSources", () => {
+  const header = "Employee Handbook, section 4: Leave. ".repeat(5);
+
+  test("lists one source per chunk, in retrieval order", () => {
+    assert.deepEqual(buildSources([chunk("doc-a", "First."), chunk("doc-b", "Second.")]), [
+      { documentId: "doc-a", snippet: "First." },
+      { documentId: "doc-b", snippet: "Second." },
+    ]);
+  });
+
+  test("keeps only the first of two chunks from one document with the same snippet", () => {
+    const sources = buildSources([
+      chunk("doc-a", `${header}Annual leave is 20 days.`),
+      chunk("doc-a", `${header}Sick leave is 10 days.`),
+    ]);
+    assert.equal(sources.length, 1);
+    assert.equal(sources[0].snippet, buildSnippet(`${header}Annual leave is 20 days.`));
+  });
+
+  test("keeps the same snippet when it comes from different documents", () => {
+    const sources = buildSources([chunk("doc-a", "Same text."), chunk("doc-b", "Same text.")]);
+    assert.deepEqual(
+      sources.map((s) => s.documentId),
+      ["doc-a", "doc-b"]
+    );
+  });
+
+  test("the handler still sends both chunks to the model", async () => {
+    const { deps, calls } = fakeDeps({
+      findRelevantChunks: async () => [
+        chunk("doc-a", `${header}Annual leave is 20 days.`),
+        chunk("doc-a", `${header}Sick leave is 10 days.`),
+      ],
+    });
+    const { res, captured } = mockResponse();
+    await createChatHandler(deps)(mockRequest({ query: "How much leave do I get?" }), res);
+
+    assert.equal(captured.statusCode, 200);
+    assert.equal((captured.body as { sources: unknown[] }).sources.length, 1);
+    const [, context] = calls.generateAnswer[0];
+    assert.match(context, /Annual leave is 20 days\./);
+    assert.match(context, /Sick leave is 10 days\./);
   });
 });
