@@ -2,7 +2,7 @@ import { test, describe, before, after, mock } from "node:test";
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
-import app from "../../src/app";
+import app, { isValidJson } from "../../src/app";
 import { MAX_QUERY_LENGTH } from "../../src/handlers/chat";
 
 let server: Server;
@@ -91,6 +91,25 @@ describe("app error handling", () => {
     assert.deepEqual(await res.json(), { error: "Content-Type must be application/json" });
   });
 
+  test("a chunked /chat body that is not JSON also returns a 415", async () => {
+    // A streamed body has Transfer-Encoding: chunked and no Content-Length,
+    // so the 415 check must not rely on Content-Length alone.
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("query=what+is+RAG"));
+        controller.close();
+      },
+    });
+    const res = await fetch(`${baseUrl}/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+      duplex: "half",
+    } as RequestInit);
+    assert.equal(res.status, 415);
+    assert.deepEqual(await res.json(), { error: "Content-Type must be application/json" });
+  });
+
   test("a /chat request with no body reports the missing query, not a 415", async () => {
     const variants: Record<string, string>[] = [{}, { "Content-Type": "application/json" }];
     for (const headers of variants) {
@@ -149,6 +168,26 @@ describe("app error handling", () => {
       assert.equal(errorLog.mock.callCount(), 0);
     } finally {
       errorLog.mock.restore();
+    }
+  });
+});
+
+describe("isValidJson", () => {
+  test("accepts any valid JSON text, including top-level scalars", () => {
+    for (const body of ['{"query":"hi"}', "[]", '"hello"', "42", "true", "null", " {} "]) {
+      assert.equal(isValidJson(body), true, body);
+    }
+  });
+
+  test("rejects malformed JSON and empty text", () => {
+    for (const body of ["{", "{'query':'hi'}", "undefined", "", "   "]) {
+      assert.equal(isValidJson(body), false, JSON.stringify(body));
+    }
+  });
+
+  test("rejects a body that is not a string", () => {
+    for (const body of [undefined, null, 42, {}, Buffer.from("{}")]) {
+      assert.equal(isValidJson(body), false);
     }
   });
 });
