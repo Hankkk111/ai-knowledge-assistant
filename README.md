@@ -153,10 +153,11 @@ scripts/health-check.sh checks a running deployment and exits non-zero if anythi
     ./scripts/health-check.sh                                    # checks http://localhost:3000
     BASE_URL=https://xum7phmpeg.execute-api.us-east-1.amazonaws.com ./scripts/health-check.sh
     ./scripts/health-check.sh --remote-service                   # on the EC2 host: also systemd and disk
+    DISK_THRESHOLD_PERCENT=90 ./scripts/health-check.sh --remote-service   # fail at 90% disk usage instead of 85%
 
-It always requests `${BASE_URL}/health` (10-second timeout) and expects HTTP 200 with a body whose `status` is `ok`; a refused or timed-out connection is reported as HTTP 000. With `--remote-service` it also checks that the `ai-knowledge-assistant` systemd unit is active and that disk usage on `/` is below 85%; Ansible runs it this way after every deploy (infra/ansible/roles/app/tasks/main.yml), using the copy in infra/ansible/roles/app/files/, which must stay identical to scripts/health-check.sh (a unit test enforces this). The Deployment Health Check workflow runs it against the Lambda and EC2 deployments on every push to main and every 6 hours.
+It always requests `${BASE_URL}/health` (10-second timeout) and expects HTTP 200 with a body whose `status` is `ok`; a refused or timed-out connection is reported as HTTP 000. With `--remote-service` it also checks that the `ai-knowledge-assistant` systemd unit is active and that disk usage on `/` is below `DISK_THRESHOLD_PERCENT` (a whole number from 1 to 100, default 85); Ansible runs it this way after every deploy (infra/ansible/roles/app/tasks/main.yml), using the copy in infra/ansible/roles/app/files/, which must stay identical to scripts/health-check.sh (a unit test enforces this). The Deployment Health Check workflow runs it against the Lambda and EC2 deployments on every push to main and every 6 hours.
 
-Exit codes: 0 when every check passes, 1 when any check fails (each failure is printed to stderr), 2 for an unknown argument, so a typo such as `--remote-services` can't silently skip the host checks.
+Exit codes: 0 when every check passes, 1 when any check fails (each failure is printed to stderr), 2 for an unknown argument or an invalid `DISK_THRESHOLD_PERCENT` (e.g. `85%`), so a typo such as `--remote-services` can't silently skip the host checks.
 
 ## Project structure
 
