@@ -41,12 +41,29 @@ describe("scripts/health-check.sh arguments", () => {
     assert.match(result.stderr, /Unknown argument: --remote-services/);
     assert.doesNotMatch(result.stdout + result.stderr, /All checks passed/);
   });
+
+  for (const value of ["85%", "abc", "0", "101", "-5", " 90"]) {
+    test(`DISK_THRESHOLD_PERCENT=${JSON.stringify(value)} exits 2 before any check runs`, () => {
+      const result = spawnSync("bash", [SCRIPT], {
+        encoding: "utf8",
+        env: { ...process.env, DISK_THRESHOLD_PERCENT: value },
+      });
+      assert.equal(result.status, 2);
+      assert.match(result.stderr, /DISK_THRESHOLD_PERCENT must be a whole number from 1 to 100/);
+      assert.doesNotMatch(result.stdout, /Checking/);
+    });
+  }
 });
 
 // Runs the script against a local server whose /health answers with `body`.
 // Like the API, anything but exactly /health gets a 404. `baseUrlSuffix` is
-// appended to BASE_URL (e.g. a trailing slash).
-async function runAgainst(body: string, status = 200, baseUrlSuffix = "") {
+// appended to BASE_URL (e.g. a trailing slash); `env` adds variables.
+async function runAgainst(
+  body: string,
+  status = 200,
+  baseUrlSuffix = "",
+  env: Record<string, string> = {}
+) {
   const server = createServer((req, res) => {
     if (req.url !== "/health") {
       res.writeHead(404, { "Content-Type": "application/json" }).end('{"error":"not found"}');
@@ -60,7 +77,7 @@ async function runAgainst(body: string, status = 200, baseUrlSuffix = "") {
     // Async spawn: spawnSync would block the event loop and the server could
     // never answer the script's request.
     const child = spawn("bash", [SCRIPT], {
-      env: { ...process.env, BASE_URL: `http://127.0.0.1:${port}${baseUrlSuffix}` },
+      env: { ...process.env, ...env, BASE_URL: `http://127.0.0.1:${port}${baseUrlSuffix}` },
     });
     let output = "";
     child.stdout.on("data", (d) => (output += d));
@@ -81,6 +98,15 @@ describe("scripts/health-check.sh /health check", () => {
   test("passes when the body has whitespace around the colon", async () => {
     const { code, output } = await runAgainst('{ "status": "ok" }');
     assert.equal(code, 0, output);
+  });
+
+  test("accepts a DISK_THRESHOLD_PERCENT override, including one with a leading zero", async () => {
+    for (const value of ["90", "090", "100"]) {
+      const { code, output } = await runAgainst('{"status":"ok"}', 200, "", {
+        DISK_THRESHOLD_PERCENT: value,
+      });
+      assert.equal(code, 0, output);
+    }
   });
 
   test("ignores trailing slashes on BASE_URL", async () => {

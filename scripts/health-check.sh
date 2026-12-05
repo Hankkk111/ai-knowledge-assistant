@@ -8,6 +8,7 @@
 #   ./health-check.sh                          # checks localhost:3000
 #   BASE_URL=http://1.2.3.4:3000 ./health-check.sh
 #   ./health-check.sh --remote-service          # also checks systemd (run on the host itself, needs sudo)
+#   DISK_THRESHOLD_PERCENT=90 ./health-check.sh --remote-service   # fail at 90% disk usage instead of 85%
 #   ./health-check.sh --help                    # prints usage; unknown arguments exit with status 2
 
 set -euo pipefail
@@ -18,13 +19,13 @@ BASE_URL="${BASE_URL:-http://localhost:3000}"
 while [[ "$BASE_URL" == */ ]]; do
   BASE_URL="${BASE_URL%/}"
 done
-DISK_THRESHOLD_PERCENT=85
+DISK_THRESHOLD_PERCENT="${DISK_THRESHOLD_PERCENT:-85}"
 BODY_PREVIEW_BYTES=200
 SERVICE_NAME="ai-knowledge-assistant"
 CHECK_SERVICE=false
 
 usage() {
-  echo "Usage: [BASE_URL=http://host:port] $0 [--remote-service]"
+  echo "Usage: [BASE_URL=http://host:port] [DISK_THRESHOLD_PERCENT=1-100] $0 [--remote-service]"
 }
 
 # Reject unknown arguments: a typo such as "--remote-services" would otherwise
@@ -46,6 +47,18 @@ for arg in "$@"; do
       ;;
   esac
 done
+
+# DISK_THRESHOLD_PERCENT can be overridden, e.g. on a host with a small root
+# volume. A value that is not a whole number would break the -ge comparison in
+# the disk check: "85%" is a bash syntax error there, which the elif treats as
+# false, so the check reported OK whatever the usage, and "abc" aborts the run
+# under `set -u`. Reject it up front with a clear message and the same exit
+# status as a bad argument. Leading zeros are read as decimal, not octal.
+if [[ ! "$DISK_THRESHOLD_PERCENT" =~ ^[0-9]+$ ]] || (( 10#$DISK_THRESHOLD_PERCENT < 1 || 10#$DISK_THRESHOLD_PERCENT > 100 )); then
+  echo "DISK_THRESHOLD_PERCENT must be a whole number from 1 to 100 (got: '${DISK_THRESHOLD_PERCENT}')" >&2
+  exit 2
+fi
+DISK_THRESHOLD_PERCENT=$((10#$DISK_THRESHOLD_PERCENT))
 
 FAILED=0
 
