@@ -4,6 +4,7 @@ import { MAX_QUERY_LENGTH, sendMessage } from "./api";
 import { describeChatError } from "./errors";
 import { formatCharactersLeft, formatDocumentLabel, formatMessageCount } from "./format";
 import { dropFailedQuestion, isBlankQuery } from "./messages";
+import { chooseScrollBehavior } from "./motion";
 
 // Show the remaining-characters hint once the query gets close to the limit.
 const LENGTH_HINT_THRESHOLD = MAX_QUERY_LENGTH - 200;
@@ -23,9 +24,12 @@ export default function App() {
   // Also follow the "searching…" indicator and the error message, which are
   // rendered below the last message: in a long conversation they would
   // otherwise appear out of view, leaving no visible sign that a question is
-  // being answered or that it failed.
+  // being answered or that it failed. Smooth scrolling is skipped for users
+  // who prefer reduced motion.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    bottomRef.current?.scrollIntoView({
+      behavior: chooseScrollBehavior(window.matchMedia?.bind(window)),
+    });
   }, [messages, loading, error]);
 
   async function handleSubmit(e: React.FormEvent) {
