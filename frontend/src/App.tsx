@@ -142,6 +142,9 @@ export default function App() {
             // so screen readers announce the limit along with the field.
             aria-describedby={showLengthHint ? LENGTH_HINT_ID : undefined}
             maxLength={MAX_QUERY_LENGTH}
+            // Pressing Enter sends the question, so have on-screen keyboards
+            // label that key "Send" rather than "Go" or a return arrow.
+            enterKeyHint="send"
             className="flex-1 bg-panel border border-white/10 rounded-sm px-4 py-2.5 text-paper placeholder:text-paper/30 outline-none focus:border-amber/50 transition-colors"
           />
           <button
