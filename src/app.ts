@@ -6,6 +6,14 @@ const app = express();
 // Don't advertise the framework (and, indirectly, its version range) in an
 // `X-Powered-By: Express` header on every response.
 app.disable("x-powered-by");
+// Every response is JSON, and some echo request input back (e.g. the 404
+// message includes the requested path). nosniff stops a browser from
+// second-guessing the Content-Type and rendering such a body as HTML or
+// running it as a script. Registered first so error responses get it too.
+app.use((_req: Request, res: Response, next: NextFunction) => {
+  res.set("X-Content-Type-Options", "nosniff");
+  next();
+});
 // Before express.json(), so body-parsing errors also get CORS headers.
 app.use(createCorsMiddleware(resolveAllowedOrigins()));
 // A /chat body is a query of at most MAX_QUERY_LENGTH (2000) UTF-16 units, so

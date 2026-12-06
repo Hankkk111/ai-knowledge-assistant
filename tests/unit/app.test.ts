@@ -43,6 +43,19 @@ describe("app error handling", () => {
     assert.equal(res.headers.get("x-powered-by"), null);
   });
 
+  test("responses tell browsers not to sniff the content type, errors included", async () => {
+    const health = await fetch(`${baseUrl}/health`);
+    assert.equal(health.headers.get("x-content-type-options"), "nosniff");
+
+    const notFound = await fetch(`${baseUrl}/<script>alert(1)</script>`);
+    assert.equal(notFound.status, 404);
+    assert.equal(notFound.headers.get("x-content-type-options"), "nosniff");
+
+    const badJson = await postChat("{");
+    assert.equal(badJson.status, 400);
+    assert.equal(badJson.headers.get("x-content-type-options"), "nosniff");
+  });
+
   test("malformed JSON body returns a 400 JSON error", async () => {
     const res = await postChat('{"query": "unterminated');
     assert.equal(res.status, 400);

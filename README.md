@@ -87,7 +87,7 @@ Frontend unit tests (Vitest, with `fetch` stubbed) and lint:
 
 ## API
 
-All responses, including errors, are JSON. Errors have the shape `{ "error": "<message>" }`.
+All responses, including errors, are JSON. Errors have the shape `{ "error": "<message>" }`. Every response carries `X-Content-Type-Options: nosniff`, so browsers treat it strictly as JSON and never render an error body (some echo the request path) as HTML.
 
 ### POST /chat
 
