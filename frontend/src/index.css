@@ -7,3 +7,10 @@
   --color-amber: #C99A4A;
   --font-serif: "Source Serif 4", serif;
 }
+
+/* The page is always dark, so ask the browser for dark scrollbars, form
+   controls and autofill styling too; without this they keep their light
+   defaults and a white scrollbar runs down the side of the conversation. */
+:root {
+  color-scheme: dark;
+}
