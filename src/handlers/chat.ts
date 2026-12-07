@@ -30,6 +30,16 @@ export const SNIPPET_LENGTH = 150;
 const INVISIBLE_BREAK_CHARS = /[\u00AD\u200B\uFEFF]/g;
 
 /**
+ * Reduces chunk text to what a reader sees: drops INVISIBLE_BREAK_CHARS and
+ * collapses whitespace runs to single spaces. Shared by buildSnippet and
+ * dedupeChunks so a duplicate is judged on exactly the text its snippet
+ * would show.
+ */
+function normalizeVisibleText(text: string): string {
+  return text.replace(INVISIBLE_BREAK_CHARS, "").replace(/\s+/g, " ").trim();
+}
+
+/**
  * Builds the short preview of a chunk that is returned in `sources`.
  * Soft hyphens, zero-width spaces and byte order marks are dropped, and
  * whitespace runs (chunks often keep the line breaks and indentation of the
@@ -40,10 +50,7 @@ const INVISIBLE_BREAK_CHARS = /[\u00AD\u200B\uFEFF]/g;
  * when one is close by, and an ellipsis marks that the text was cut.
  */
 export function buildSnippet(content: string, maxLength: number = SNIPPET_LENGTH): string {
-  const normalized = content
-    .replace(INVISIBLE_BREAK_CHARS, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  const normalized = normalizeVisibleText(content);
   const codePoints = Array.from(normalized);
 
   if (codePoints.length <= maxLength) {
@@ -84,8 +91,7 @@ export function buildSnippet(content: string, maxLength: number = SNIPPET_LENGTH
 export function dedupeChunks<T extends { documentId: string; content: string }>(chunks: T[]): T[] {
   const seen = new Set<string>();
   return chunks.filter((c) => {
-    const text = c.content.replace(INVISIBLE_BREAK_CHARS, "").replace(/\s+/g, " ").trim();
-    const key = `${c.documentId}\u0000${text}`;
+    const key = `${c.documentId}\u0000${normalizeVisibleText(c.content)}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
