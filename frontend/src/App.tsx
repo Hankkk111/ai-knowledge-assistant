@@ -142,6 +142,9 @@ export default function App() {
             // so screen readers announce the limit along with the field.
             aria-describedby={showLengthHint ? LENGTH_HINT_ID : undefined}
             maxLength={MAX_QUERY_LENGTH}
+            // Every question is new, so the browser's form history dropdown
+            // of past entries would only cover the conversation above.
+            autoComplete="off"
             // Pressing Enter sends the question, so have on-screen keyboards
             // label that key "Send" rather than "Go" or a return arrow.
             enterKeyHint="send"
