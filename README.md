@@ -181,7 +181,8 @@ Exit codes: 0 when every check passes, 1 when any check fails (each failure is p
 - frontend/src/errors.ts, maps API, timeout and network errors to the message shown in the chat
 - frontend/src/*.test.ts, frontend unit tests (`npm test` in frontend/, Vitest)
 - frontend/src/format.ts, display text helpers (message count, characters left, source labels)
-- frontend/src/messages.ts, conversation history helpers (dropping a failed question before it is retried)
+- frontend/src/messages.ts, conversation history helpers (dropping a failed question before it is retried, detecting a blank question)
+- frontend/src/motion.ts, picks smooth or instant scrolling for new messages based on prefers-reduced-motion
 - frontend/src/types.ts, chat message and source types
 - infra/*.tf, Terraform resource definitions
 - tests/unit/*.test.ts, backend unit tests (`npm test`)
