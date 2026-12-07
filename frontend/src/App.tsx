@@ -99,18 +99,28 @@ export default function App() {
                     {msg.content}
                   </p>
                   {msg.sources && msg.sources.length > 0 && (
-                    <div className="mt-3 border-l-2 border-amber/40 pl-3 flex flex-col gap-1.5">
+                    // A labelled list, so screen readers announce the
+                    // snippets as the answer's sources (and how many there
+                    // are) instead of reading them on as more answer text.
+                    // role="list" is kept explicitly because Safari drops
+                    // list semantics from lists styled with list-style: none,
+                    // which Tailwind's preflight applies to every <ul>.
+                    <ul
+                      role="list"
+                      aria-label="Sources"
+                      className="mt-3 border-l-2 border-amber/40 pl-3 flex flex-col gap-1.5"
+                    >
                       {msg.sources.map((s, j) => (
-                        <p key={j} className="text-xs text-paper/50 font-mono leading-relaxed break-words">
+                        <li key={j} className="text-xs text-paper/50 font-mono leading-relaxed break-words">
                           {/* Name the document so snippets from different
                               sources can be told apart. */}
                           <span className="text-amber/70 mr-2" title={s.documentId}>
                             {formatDocumentLabel(s.documentId)}
                           </span>
                           {s.snippet}
-                        </p>
+                        </li>
                       ))}
-                    </div>
+                    </ul>
                   )}
                 </div>
               )}
