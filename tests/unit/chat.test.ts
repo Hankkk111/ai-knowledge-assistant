@@ -398,6 +398,13 @@ describe("isThrottlingError", () => {
     assert.equal(isThrottlingError(Object.assign(new Error("loading"), { name: "ModelNotReadyException" })), true);
   });
 
+  test("recognises a service quota error by name, even though Bedrock sends it as a 400", () => {
+    assert.equal(
+      isThrottlingError({ name: "ServiceQuotaExceededException", $metadata: { httpStatusCode: 400 } }),
+      true
+    );
+  });
+
   test("recognises any SDK error with HTTP status 429", () => {
     assert.equal(isThrottlingError({ name: "ServiceQuotaExceededException", $metadata: { httpStatusCode: 429 } }), true);
   });

@@ -135,19 +135,22 @@ export const THROTTLED_RETRY_AFTER_SECONDS = 5;
 /**
  * True when an error from the AWS SDK means Bedrock could not take the call
  * right now: it was throttled for request rate or quota (ThrottlingException,
- * or any response with HTTP status 429), the model was not ready to serve
+ * ServiceQuotaExceededException, or any response with HTTP status 429), the model was not ready to serve
  * requests yet (ModelNotReadyException, e.g. while it is being loaded), or
  * the service was temporarily unavailable (ServiceUnavailableException, or
  * HTTP status 503). All are temporary and worth retrying, not a broken
  * upstream, so they are reported as 503 with Retry-After instead of 502.
  * The names are checked as well as the status, because an error that did not
- * come from an HTTP response (or was rewrapped) has no $metadata.
+ * come from an HTTP response (or was rewrapped) has no $metadata. Bedrock
+ * sends ServiceQuotaExceededException with HTTP 400, not 429, and its docs
+ * say the request can be resubmitted later, so it is matched by name.
  */
 export function isThrottlingError(err: unknown): boolean {
   if (typeof err !== "object" || err === null) return false;
   const { name, $metadata } = err as { name?: unknown; $metadata?: { httpStatusCode?: unknown } };
   return (
     name === "ThrottlingException" ||
+    name === "ServiceQuotaExceededException" ||
     name === "ModelNotReadyException" ||
     name === "ServiceUnavailableException" ||
     $metadata?.httpStatusCode === 429 ||
