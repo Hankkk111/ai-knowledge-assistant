@@ -72,10 +72,23 @@ app
   })
   .all(methodNotAllowed(["GET", "HEAD"]));
 
+// Longest request path quoted back in a 404 message.
+export const MAX_ECHOED_PATH_LENGTH = 200;
+
+/**
+ * Shortens a request path for quoting in an error message. Node accepts
+ * paths of several kilobytes, and echoing one in full would make the 404
+ * body as large as the request for no benefit: the start of the path is
+ * enough to spot a typo. Longer paths are cut and end with "…".
+ */
+export function truncatePath(path: string, max: number = MAX_ECHOED_PATH_LENGTH): string {
+  return path.length > max ? `${path.slice(0, max)}…` : path;
+}
+
 // Unknown routes would otherwise get Express's default HTML "Cannot GET /x"
 // page. Keep every response from this API JSON, including 404s.
 app.use((req: Request, res: Response) => {
-  res.status(404).json({ error: `route not found: ${req.method} ${req.path}` });
+  res.status(404).json({ error: `route not found: ${req.method} ${truncatePath(req.path)}` });
 });
 
 interface HttpError extends Error {

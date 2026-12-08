@@ -2,7 +2,7 @@ import { test, describe, before, after, mock } from "node:test";
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
-import app, { isValidJson } from "../../src/app";
+import app, { isValidJson, MAX_ECHOED_PATH_LENGTH, truncatePath } from "../../src/app";
 import { MAX_QUERY_LENGTH } from "../../src/handlers/chat";
 
 let server: Server;
@@ -167,6 +167,14 @@ describe("app error handling", () => {
     assert.deepEqual(await res.json(), { error: "route not found: GET /does-not-exist" });
   });
 
+  test("a very long unknown path is cut short in the 404 message", async () => {
+    const path = `/${"a".repeat(5000)}`;
+    const res = await fetch(`${baseUrl}${path}`);
+    assert.equal(res.status, 404);
+    const { error } = (await res.json()) as { error: string };
+    assert.equal(error, `route not found: GET ${path.slice(0, MAX_ECHOED_PATH_LENGTH)}…`);
+  });
+
   test("a client error from the body parser is returned as JSON without being logged", async () => {
     const errorLog = mock.method(console, "error", () => {});
     try {
@@ -202,5 +210,16 @@ describe("isValidJson", () => {
     for (const body of [undefined, null, 42, {}, Buffer.from("{}")]) {
       assert.equal(isValidJson(body), false);
     }
+  });
+});
+
+describe("truncatePath", () => {
+  test("leaves a path at or under the limit unchanged", () => {
+    assert.equal(truncatePath("/chat"), "/chat");
+    assert.equal(truncatePath("/abcd", 5), "/abcd");
+  });
+
+  test("cuts a longer path at the limit and marks it with an ellipsis", () => {
+    assert.equal(truncatePath("/abcdef", 5), "/abcd…");
   });
 });
