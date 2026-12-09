@@ -28,7 +28,7 @@ Example, pointing a local build at another backend:
 
 - `src/App.tsx` – the chat page: message list, sources under each answer, input with a remaining-characters hint near the 2000-character limit.
 - `src/api.ts` – `sendMessage()` for `POST /chat`, with a 45-second timeout, `ApiError` for non-2xx responses and validation of the response body.
-- `src/errors.ts` – picks the error message shown to the user (API reason for 400/413, a "couldn't reach" message for other 4xx such as a wrong API path, a "busy, try again" message for 429/503, timeout and generic failure messages).
+- `src/errors.ts` – picks the error message shown to the user (API reason for 400/413, a "couldn't reach" message for other 4xx such as a wrong API path, a "busy, try again" message for 429/503, an "appear to be offline" message when a request fails with no network connection, timeout and generic failure messages).
 - `src/messages.ts` – removes a question that failed from the conversation, so retrying it from the input box doesn't show it twice, and `isBlankQuery()`, which keeps the Ask button disabled for a question of only whitespace or zero-width characters (the API would reject it as `query is required`).
 - `src/motion.ts` – picks smooth or instant scrolling to the latest message, honouring `prefers-reduced-motion`.
 - `src/format.ts` – small display helpers (message count, characters left, short document labels).

@@ -7,6 +7,8 @@ export const UNREACHABLE_MESSAGE =
   "Couldn't reach the knowledge base. Check the API and try again.";
 export const SERVER_ERROR_MESSAGE =
   "The knowledge base couldn't answer that right now. Please try again later.";
+export const OFFLINE_MESSAGE =
+  "You appear to be offline. Check your internet connection and try again.";
 export const REJECTED_QUESTION_MESSAGE =
   "The knowledge base couldn't accept that question. Please edit it and try again.";
 
@@ -44,9 +46,12 @@ export function formatBusyMessage(seconds: number): string {
  * 502 when Bedrock or Postgres fails, or a 500) mean the API was reached but
  * could not answer, so they get a "try again later" message instead of
  * telling the user to check the API; the server's own text is still not
- * shown. Anything else (a network failure) gets the "couldn't reach" message.
+ * shown. Anything else (a network failure) gets the "couldn't reach" message,
+ * unless the browser reports that it has no network connection at all
+ * (`online` is navigator.onLine): then "check the API" would send the user
+ * looking for a server problem, so they are told they appear to be offline.
  */
-export function describeChatError(err: unknown): string {
+export function describeChatError(err: unknown, online: boolean = true): string {
   if (err instanceof ApiError && (err.status === 429 || err.status === 503)) {
     return err.retryAfterSeconds !== undefined
       ? formatBusyMessage(err.retryAfterSeconds)
@@ -63,6 +68,9 @@ export function describeChatError(err: unknown): string {
   }
   if (err instanceof ApiError && err.status >= 500 && err.status < 600) {
     return SERVER_ERROR_MESSAGE;
+  }
+  if (!online && !(err instanceof ApiError)) {
+    return OFFLINE_MESSAGE;
   }
   return UNREACHABLE_MESSAGE;
 }

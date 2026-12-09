@@ -135,6 +135,7 @@ The chat UI gives up on a /chat request after 45 seconds (REQUEST_TIMEOUT_MS in 
 | 429 or 503 | The knowledge base is busy, wait N seconds and try again (N from the `Retry-After` header when it is a whole number from 1 to 300, otherwise "a few seconds") |
 | 408 or 504, or no response within 45 seconds | The knowledge base took too long to answer |
 | Other 5xx (e.g. the 502 when Bedrock or Postgres fails) | The knowledge base couldn't answer right now, try again later |
+| Network failure while the browser reports no connection (`navigator.onLine` is false) | You appear to be offline, check your internet connection |
 | Network failure or any other 4xx (e.g. 403/404 from a wrong VITE_API_BASE) | Couldn't reach the knowledge base, check the API |
 
 A 200 response without a non-blank `answer` string is treated as an error too, and sources that are malformed or have a blank snippet are dropped rather than shown.

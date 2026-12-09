@@ -54,7 +54,7 @@ export default function App() {
       // and take it out of the conversation so a retry doesn't list it twice.
       setMessages((prev) => dropFailedQuestion(prev, query));
       setInput((current) => (current.length > 0 ? current : query));
-      setError(describeChatError(err));
+      setError(describeChatError(err, navigator.onLine));
     } finally {
       setLoading(false);
     }

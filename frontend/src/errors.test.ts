@@ -5,6 +5,7 @@ import {
   describeChatError,
   REJECTED_QUESTION_MESSAGE,
   formatBusyMessage,
+  OFFLINE_MESSAGE,
   SERVER_ERROR_MESSAGE,
   TIMEOUT_MESSAGE,
   UNREACHABLE_MESSAGE,
@@ -90,5 +91,22 @@ describe("describeChatError", () => {
   it("falls back to the generic message for network and unknown errors", () => {
     expect(describeChatError(new TypeError("Failed to fetch"))).toBe(UNREACHABLE_MESSAGE);
     expect(describeChatError("boom")).toBe(UNREACHABLE_MESSAGE);
+  });
+
+  it("says the user appears to be offline when a request fails without a connection", () => {
+    expect(describeChatError(new TypeError("Failed to fetch"), false)).toBe(OFFLINE_MESSAGE);
+  });
+
+  it("still describes a response the API did send, even when the browser reports offline", () => {
+    expect(describeChatError(new ApiError(503, "busy"), false)).toBe(BUSY_MESSAGE);
+    expect(describeChatError(new ApiError(404, "Not Found"), false)).toBe(UNREACHABLE_MESSAGE);
+  });
+
+  it("keeps the timeout message for a timed-out request while offline", () => {
+    expect(describeChatError(new RequestTimeoutError(45_000), false)).toBe(TIMEOUT_MESSAGE);
+  });
+
+  it("assumes the browser is online when not told otherwise", () => {
+    expect(describeChatError(new TypeError("Failed to fetch"))).toBe(UNREACHABLE_MESSAGE);
   });
 });
