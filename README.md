@@ -59,7 +59,7 @@ Configuration, all optional (defaults match the local setup above):
 | MAX_CHUNK_DISTANCE | unset (no cut-off) | Largest cosine distance (0 to 2) a retrieved chunk may have from the question |
 | CORS_ALLOWED_ORIGINS | unset (any origin) | Comma-separated browser origins allowed to call the API |
 
-PORT and DB_PORT must be a plain decimal number from 1 to 65535. Any other value (blank, `abc`, `70000`, `0x1538`, `5432.0`) is ignored and the default is used. A blank BEDROCK_REGION also falls back to the default, and letter case is ignored (`US-WEST-2` is used as `us-west-2`).
+PORT and DB_PORT must be a plain decimal number from 1 to 65535. Any other value (blank, `abc`, `70000`, `0x1538`, `5432.0`) is ignored and the default is used; for an invalid PORT the dev server logs a warning naming the value it ignored. A blank BEDROCK_REGION also falls back to the default, and letter case is ignored (`US-WEST-2` is used as `us-west-2`).
 
 DB_HOST, DB_NAME and DB_USER are trimmed, so a stray space or newline (e.g. from an .env file) doesn't break the connection, and a blank value falls back to the default. DB_PASSWORD is used exactly as given.
 

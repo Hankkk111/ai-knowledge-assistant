@@ -2,10 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_PORT, describeListenError, parsePort, resolvePort } from "../../src/port";
 
-test("resolvePort defaults to 3000 when PORT is unset or blank", () => {
+test("resolvePort defaults to 3000 when PORT is unset or blank, without a warning", () => {
+  const warnings: string[] = [];
+  const warn = (message: string) => warnings.push(message);
   assert.equal(DEFAULT_PORT, 3000);
-  assert.equal(resolvePort({}), DEFAULT_PORT);
-  assert.equal(resolvePort({ PORT: "   " }), DEFAULT_PORT);
+  assert.equal(resolvePort({}, warn), DEFAULT_PORT);
+  assert.equal(resolvePort({ PORT: "   " }, warn), DEFAULT_PORT);
+  assert.deepEqual(warnings, []);
 });
 
 test("resolvePort uses a valid PORT value", () => {
@@ -14,10 +17,24 @@ test("resolvePort uses a valid PORT value", () => {
   assert.equal(resolvePort({ PORT: "65535" }), 65535);
 });
 
-test("resolvePort falls back to the default for invalid PORT values", () => {
+test("resolvePort falls back to the default for invalid PORT values and warns", () => {
   for (const value of ["abc", "0", "65536", "-1", "3000.5", "1e3", "80abc"]) {
-    assert.equal(resolvePort({ PORT: value }), DEFAULT_PORT, `PORT=${value}`);
+    const warnings: string[] = [];
+    assert.equal(
+      resolvePort({ PORT: value }, (message) => warnings.push(message)),
+      DEFAULT_PORT,
+      `PORT=${value}`
+    );
+    assert.equal(warnings.length, 1, `PORT=${value}`);
+    assert.ok(warnings[0].includes(JSON.stringify(value)), warnings[0]);
+    assert.match(warnings[0], /Using 3000\./);
   }
+});
+
+test("resolvePort does not warn about a valid PORT", () => {
+  const warnings: string[] = [];
+  assert.equal(resolvePort({ PORT: "8080" }, (message) => warnings.push(message)), 8080);
+  assert.deepEqual(warnings, []);
 });
 
 function errnoError(code: string): NodeJS.ErrnoException {

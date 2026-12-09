@@ -21,9 +21,23 @@ export function parsePort(value: string | undefined): number | undefined {
  * an integer in 1-65535 (e.g. "abc" or "70000") falls back to the default
  * instead of being passed to `app.listen`, which would otherwise throw
  * ERR_SOCKET_BAD_PORT or treat a non-numeric string as a named pipe path.
+ * The fallback is reported through `warn`, since a server that quietly comes
+ * up on 3000 after `PORT=8o80` looks like it ignored the setting. Unset or
+ * blank PORT is the normal case and is not reported.
  */
-export function resolvePort(env: NodeJS.ProcessEnv = process.env): number {
-  return parsePort(env.PORT) ?? DEFAULT_PORT;
+export function resolvePort(
+  env: NodeJS.ProcessEnv = process.env,
+  warn: (message: string) => void = console.warn
+): number {
+  const port = parsePort(env.PORT);
+  if (port !== undefined) return port;
+
+  if (env.PORT !== undefined && env.PORT.trim() !== "") {
+    warn(
+      `Ignoring PORT=${JSON.stringify(env.PORT)}: it must be a whole number from 1 to 65535. Using ${DEFAULT_PORT}.`
+    );
+  }
+  return DEFAULT_PORT;
 }
 
 /**
