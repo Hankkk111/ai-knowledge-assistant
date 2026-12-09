@@ -17,7 +17,7 @@ React 19 + TypeScript + Tailwind CSS 4 chat UI for the AI Knowledge Assistant AP
 The base URL is chosen in `src/api.ts`:
 
 - `VITE_API_BASE`, when set, is always used (trailing slashes are removed).
-- Otherwise `npm run dev` uses relative paths, and the dev server proxies `/chat` and `/health` to the local backend (`http://localhost:3000`, or `API_PROXY_TARGET` if set; see `vite.config.ts`). Start the backend with `npm run dev` in the repo root first.
+- Otherwise `npm run dev` uses relative paths, and the dev server proxies `/chat` and `/health` to the local backend (`http://localhost:3000`, or `API_PROXY_TARGET` if set, with surrounding whitespace ignored; see `vite.config.ts`). Start the backend with `npm run dev` in the repo root first.
 - Production builds call the deployed API Gateway URL.
 
 Example, pointing a local build at another backend:
