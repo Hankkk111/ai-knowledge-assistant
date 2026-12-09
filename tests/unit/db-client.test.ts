@@ -45,10 +45,24 @@ test("buildPoolConfig reads connection settings from the environment", () => {
   assert.equal(config.password, "secret");
 });
 
-test("buildPoolConfig falls back to the default port for invalid DB_PORT values", () => {
-  for (const value of ["abc", "0", "-1", "70000", "54.3", "", "0x1538", "1e3", "5432.0"]) {
-    assert.equal(buildPoolConfig({ DB_PORT: value }).port, DEFAULT_DB_PORT, `DB_PORT=${value}`);
+test("buildPoolConfig falls back to the default port for invalid DB_PORT values and warns", () => {
+  for (const value of ["abc", "0", "-1", "70000", "54.3", "0x1538", "1e3", "5432.0"]) {
+    const warnings: string[] = [];
+    const config = buildPoolConfig({ DB_PORT: value }, (message) => warnings.push(message));
+    assert.equal(config.port, DEFAULT_DB_PORT, `DB_PORT=${value}`);
+    assert.equal(warnings.length, 1, `DB_PORT=${value}`);
+    assert.ok(warnings[0].startsWith(`Ignoring DB_PORT=${JSON.stringify(value)}`), warnings[0]);
+    assert.ok(warnings[0].endsWith(`Using ${DEFAULT_DB_PORT}.`), warnings[0]);
   }
+});
+
+test("buildPoolConfig uses the default port without a warning when DB_PORT is blank", () => {
+  const warnings: string[] = [];
+  for (const value of ["", "  "]) {
+    const config = buildPoolConfig({ DB_PORT: value }, (message) => warnings.push(message));
+    assert.equal(config.port, DEFAULT_DB_PORT, `DB_PORT=${JSON.stringify(value)}`);
+  }
+  assert.deepEqual(warnings, []);
 });
 
 test("buildPoolConfig ignores surrounding whitespace in DB_PORT", () => {
