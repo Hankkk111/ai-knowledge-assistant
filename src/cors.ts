@@ -39,7 +39,9 @@ export function normalizeOrigin(entry: string): string {
  * because a browser's Origin header never has one. They are also lowercased:
  * browsers always send the scheme and host in lowercase, so an entry such as
  * `https://App.example.com` would otherwise never match and its requests
- * would be blocked.
+ * would be blocked. A `*` anywhere in the list also allows any origin: no
+ * browser sends `Origin: *`, so as a plain entry it would never match and
+ * `http://localhost:5173,*` would still block every other origin.
  */
 export function resolveAllowedOrigins(env: NodeJS.ProcessEnv = process.env): AllowedOrigins {
   const raw = env.CORS_ALLOWED_ORIGINS?.trim();
@@ -50,7 +52,7 @@ export function resolveAllowedOrigins(env: NodeJS.ProcessEnv = process.env): All
     .map(normalizeOrigin)
     .filter((origin) => origin.length > 0);
 
-  return origins.length > 0 ? origins : "*";
+  return origins.length > 0 && !origins.includes("*") ? origins : "*";
 }
 
 /**

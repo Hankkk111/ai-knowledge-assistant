@@ -52,6 +52,17 @@ describe("resolveAllowedOrigins", () => {
     );
   });
 
+  test("allows any origin when * is one of several entries", () => {
+    assert.equal(resolveAllowedOrigins({ CORS_ALLOWED_ORIGINS: "http://localhost:5173, *" }), "*");
+    assert.equal(resolveAllowedOrigins({ CORS_ALLOWED_ORIGINS: "*,https://app.example.com" }), "*");
+  });
+
+  test("does not treat a wildcard inside an entry as any origin", () => {
+    assert.deepEqual(resolveAllowedOrigins({ CORS_ALLOWED_ORIGINS: "https://*.example.com" }), [
+      "https://*.example.com",
+    ]);
+  });
+
   test("falls back to any origin when the list has no entries", () => {
     assert.equal(resolveAllowedOrigins({ CORS_ALLOWED_ORIGINS: " , ," }), "*");
   });
