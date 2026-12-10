@@ -122,11 +122,24 @@ describe("resolveMaxChunkDistance", () => {
     });
   }
 
-  for (const raw of ["", "  ", "abc", "0", "2.5", "-0.5", "1e-1", "0x1", "0.5.1"]) {
-    test(`ignores ${JSON.stringify(raw)}`, () => {
-      assert.equal(resolveMaxChunkDistance({ MAX_CHUNK_DISTANCE: raw }), undefined);
+  for (const raw of ["abc", "0", "2.5", "-0.5", "1e-1", "0x1", "0.5.1"]) {
+    test(`ignores ${JSON.stringify(raw)} with a warning that names it`, () => {
+      const warnings: string[] = [];
+      const distance = resolveMaxChunkDistance({ MAX_CHUNK_DISTANCE: raw }, (m) => warnings.push(m));
+      assert.equal(distance, undefined);
+      assert.equal(warnings.length, 1);
+      assert.ok(warnings[0].startsWith(`Ignoring MAX_CHUNK_DISTANCE=${JSON.stringify(raw)}:`));
     });
   }
+
+  test("does not warn for an unset, blank or valid value", () => {
+    const warnings: string[] = [];
+    for (const raw of [undefined, "", "  ", "0.6"]) {
+      resolveMaxChunkDistance({ MAX_CHUNK_DISTANCE: raw }, (m) => warnings.push(m));
+    }
+    assert.deepEqual(warnings, []);
+    assert.equal(resolveMaxChunkDistance({ MAX_CHUNK_DISTANCE: "  " }), undefined);
+  });
 });
 
 describe("normalizeMetadata", () => {

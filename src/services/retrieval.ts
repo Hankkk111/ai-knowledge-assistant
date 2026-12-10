@@ -30,23 +30,36 @@ export function normalizeMetadata(value: unknown): Record<string, unknown> {
  * (and citing) irrelevant sources instead of the "couldn't find" reply.
  * Cosine distance runs from 0 (same direction) to 2 (opposite), so only a
  * plain decimal number in (0, 2] is accepted; anything else (blank, "abc",
- * "0", "3") is ignored and no cut-off is applied.
+ * "0", "3") is ignored and no cut-off is applied. An ignored value is
+ * reported through `warn`, since answers citing unrelated sources otherwise
+ * look like the cut-off is set too high. Unset or blank is the normal case
+ * and is not reported.
  */
-export function resolveMaxChunkDistance(env: NodeJS.ProcessEnv = process.env): number | undefined {
+export function resolveMaxChunkDistance(
+  env: NodeJS.ProcessEnv = process.env,
+  warn: (message: string) => void = console.warn
+): number | undefined {
   const raw = env.MAX_CHUNK_DISTANCE?.trim();
-  if (!raw || !/^(\d+\.?\d*|\.\d+)$/.test(raw)) {
-    return undefined;
-  }
+  if (!raw) return undefined;
 
-  const distance = Number(raw);
-  return distance > 0 && distance <= 2 ? distance : undefined;
+  const distance = /^(\d+\.?\d*|\.\d+)$/.test(raw) ? Number(raw) : NaN;
+  if (distance > 0 && distance <= 2) return distance;
+
+  warn(
+    `Ignoring MAX_CHUNK_DISTANCE=${JSON.stringify(raw)}: it must be a decimal number greater than 0 and at most 2. No cut-off is applied.`
+  );
+  return undefined;
 }
+
+// Read once at startup, so an invalid value is reported once rather than on
+// every question.
+const MAX_CHUNK_DISTANCE = resolveMaxChunkDistance();
 
 export async function findRelevantChunks(
   queryEmbedding: number[],
   limit: number = DEFAULT_CHUNK_LIMIT,
   db: Queryable = pool,
-  maxDistance: number | undefined = resolveMaxChunkDistance()
+  maxDistance: number | undefined = MAX_CHUNK_DISTANCE
 ): Promise<DocumentChunk[]> {
   if (
     !Array.isArray(queryEmbedding) ||
