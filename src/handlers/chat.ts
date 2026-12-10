@@ -160,13 +160,18 @@ export function isThrottlingError(err: unknown): boolean {
 
 /**
  * True when Bedrock gave up because the model took too long to process the
- * request (ModelTimeoutException, HTTP 408). That is a timeout rather than a
+ * request (ModelTimeoutException, HTTP 408), or we gave up waiting for it
+ * (BedrockTimeoutError from src/services/bedrockClient.ts). That is a timeout rather than a
  * broken upstream, so it is reported as 504 instead of the generic 502.
  */
 export function isModelTimeoutError(err: unknown): boolean {
   if (typeof err !== "object" || err === null) return false;
   const { name, $metadata } = err as { name?: unknown; $metadata?: { httpStatusCode?: unknown } };
-  return name === "ModelTimeoutException" || $metadata?.httpStatusCode === 408;
+  return (
+    name === "ModelTimeoutException" ||
+    name === "BedrockTimeoutError" ||
+    $metadata?.httpStatusCode === 408
+  );
 }
 
 // External services the chat pipeline depends on. Injectable so the handler

@@ -17,6 +17,7 @@ import {
   NO_CONTEXT_ANSWER,
   type ChatDependencies,
 } from "../../src/handlers/chat";
+import { BedrockTimeoutError } from "../../src/services/bedrockClient";
 import type { DocumentChunk } from "../../src/types";
 
 interface CapturedResponse {
@@ -379,6 +380,10 @@ describe("isModelTimeoutError", () => {
   test("recognises ModelTimeoutException by name or HTTP status 408", () => {
     assert.equal(isModelTimeoutError(Object.assign(new Error("too slow"), { name: "ModelTimeoutException" })), true);
     assert.equal(isModelTimeoutError({ name: "UnknownError", $metadata: { httpStatusCode: 408 } }), true);
+  });
+
+  test("recognises our own Bedrock call timeout", () => {
+    assert.equal(isModelTimeoutError(new BedrockTimeoutError("model-x", 100)), true);
   });
 
   test("does not treat other failures as a model timeout", () => {

@@ -69,6 +69,8 @@ The deployed frontend is served from a different origin than the API, so browser
 
 Postgres connections time out after 5 seconds and individual queries after 10 seconds (DB_CONNECTION_TIMEOUT_MS and DB_QUERY_TIMEOUT_MS in src/db/client.ts), so an unreachable database makes /chat return a 502 well within the 30-second Lambda timeout instead of hanging until API Gateway gives up.
 
+Bedrock calls are limited too, SDK retries included: 5 seconds for the embedding and 22 seconds for the answer (EMBEDDING_TIMEOUT_MS and ANSWER_TIMEOUT_MS in src/services/bedrockClient.ts). A call that takes longer is aborted and /chat returns a 504.
+
 Stopping the dev server with Ctrl+C (SIGINT) or SIGTERM stops accepting new connections, lets in-flight requests finish and closes the Postgres pool before exiting with code 0. If that takes longer than 10 seconds (SHUTDOWN_TIMEOUT_MS in src/shutdown.ts), for example because a request is stuck on a stalled Bedrock call, the process logs a message and exits with code 1 instead of hanging. A second Ctrl+C while shutting down is ignored.
 
 Unit tests, no AWS or database needed (Bedrock and Postgres are stubbed):
@@ -119,7 +121,7 @@ Up to 5 of the most similar chunks are retrieved. Chunks with no visible text (e
 | 405 | Known route called with the wrong method (e.g. `GET /chat`); the `Allow` header lists the supported ones |
 | 502 | Bedrock or Postgres failed while answering, including a Postgres connection or query timeout |
 | 503 | Bedrock throttled the request (rate or quota limit, including `ServiceQuotaExceededException`, which Bedrock sends as a 400), the model was not ready to serve requests yet (`ModelNotReadyException`) or Bedrock was temporarily unavailable; the `Retry-After` header says how many seconds to wait before retrying |
-| 504 | The Bedrock model took too long to answer (`ModelTimeoutException`); retrying usually works |
+| 504 | The Bedrock model took too long to answer (`ModelTimeoutException`, or no response within the API's own limit); retrying usually works |
 
 ### GET /health
 

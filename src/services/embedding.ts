@@ -1,5 +1,5 @@
 import { InvokeModelCommand } from "@aws-sdk/client-bedrock-runtime";
-import { bedrockClient as client, decodeJsonBody } from "./bedrockClient";
+import { EMBEDDING_TIMEOUT_MS, decodeJsonBody, invokeModel } from "./bedrockClient";
 
 export const EMBEDDING_MODEL_ID = "amazon.titan-embed-text-v2:0";
 
@@ -59,7 +59,7 @@ export async function embedText(text: string): Promise<number[]> {
     body: buildEmbeddingRequest(text),
   });
 
-  const response = await client.send(command);
+  const response = await invokeModel(command, EMBEDDING_TIMEOUT_MS);
   const body = decodeJsonBody(response.body, EMBEDDING_MODEL_ID);
   return parseEmbeddingResponse(body);
 }
