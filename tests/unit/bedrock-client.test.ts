@@ -25,6 +25,31 @@ test("resolveBedrockRegion trims whitespace and ignores blank values", () => {
   assert.equal(resolveBedrockRegion({ BEDROCK_REGION: "   " }), DEFAULT_BEDROCK_REGION);
 });
 
+test("resolveBedrockRegion accepts the shapes AWS region names come in", () => {
+  for (const region of ["ap-southeast-2", "us-gov-west-1", "il-central-1", "ap-northeast-3"]) {
+    assert.equal(resolveBedrockRegion({ BEDROCK_REGION: region }, assert.fail), region);
+  }
+});
+
+test("resolveBedrockRegion ignores a value that is not a region name and warns", () => {
+  for (const value of ["us_west_2", "us-west", "uswest2", "https://bedrock-runtime.us-west-2.amazonaws.com", "us-west-2a"]) {
+    const warnings: string[] = [];
+    assert.equal(
+      resolveBedrockRegion({ BEDROCK_REGION: value }, (message) => warnings.push(message)),
+      DEFAULT_BEDROCK_REGION,
+      `BEDROCK_REGION=${value}`
+    );
+    assert.equal(warnings.length, 1, `BEDROCK_REGION=${value}`);
+    assert.ok(warnings[0].includes(JSON.stringify(value)), warnings[0]);
+    assert.match(warnings[0], /Using us-east-1\./);
+  }
+});
+
+test("resolveBedrockRegion does not warn when BEDROCK_REGION is unset or blank", () => {
+  assert.equal(resolveBedrockRegion({}, assert.fail), DEFAULT_BEDROCK_REGION);
+  assert.equal(resolveBedrockRegion({ BEDROCK_REGION: "  " }, assert.fail), DEFAULT_BEDROCK_REGION);
+});
+
 const encode = (text: string) => new TextEncoder().encode(text);
 
 test("decodeJsonBody parses a JSON response body", () => {

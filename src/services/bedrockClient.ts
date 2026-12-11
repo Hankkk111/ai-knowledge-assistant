@@ -8,17 +8,36 @@ import {
 // enabled in. Kept as the default so existing deployments are unaffected.
 export const DEFAULT_BEDROCK_REGION = "us-east-1";
 
+// Shape of an AWS region name: a two-letter area, one or more words and a
+// number, e.g. us-east-1, ap-southeast-2 or us-gov-west-1.
+const REGION_NAME = /^[a-z]{2}(-[a-z]+)+-\d+$/;
+
 /**
  * Picks the region for Bedrock calls. `BEDROCK_REGION` overrides the default,
  * e.g. when model access is enabled in a different region than us-east-1.
  * Blank values are ignored so an empty variable can't produce an invalid
  * endpoint. The value is lowercased: region names are always lowercase, and
  * the region is part of the SigV4 signing scope, so `US-WEST-2` would make
- * every Bedrock call fail with a signature mismatch.
+ * every Bedrock call fail with a signature mismatch. A value that is not
+ * shaped like a region name (e.g. `us_west_2`, `us-west`, or a full endpoint
+ * URL) would only show up later as a DNS or endpoint error on every /chat
+ * request, so it is ignored with a warning that names it, and the default is
+ * used instead.
  */
-export function resolveBedrockRegion(env: NodeJS.ProcessEnv = process.env): string {
-  const region = env.BEDROCK_REGION?.trim().toLowerCase();
-  return region ? region : DEFAULT_BEDROCK_REGION;
+export function resolveBedrockRegion(
+  env: NodeJS.ProcessEnv = process.env,
+  warn: (message: string) => void = console.warn
+): string {
+  const raw = env.BEDROCK_REGION?.trim();
+  if (!raw) return DEFAULT_BEDROCK_REGION;
+
+  const region = raw.toLowerCase();
+  if (REGION_NAME.test(region)) return region;
+
+  warn(
+    `Ignoring BEDROCK_REGION=${JSON.stringify(raw)}: it must be an AWS region name such as us-west-2. Using ${DEFAULT_BEDROCK_REGION}.`
+  );
+  return DEFAULT_BEDROCK_REGION;
 }
 
 // Shared by the embedding and generation services so both always talk to the
