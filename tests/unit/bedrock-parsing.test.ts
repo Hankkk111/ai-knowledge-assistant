@@ -13,6 +13,7 @@ import {
   escapeContextTags,
   parseAnswerResponse,
 } from "../../src/services/bedrock";
+import { CHUNK_SEPARATOR } from "../../src/handlers/chat";
 
 describe("buildEmbeddingRequest", () => {
   test("requests normalized vectors with the configured dimensions", () => {
@@ -146,6 +147,17 @@ describe("buildAnswerRequest", () => {
     assert.equal(body.system, ANSWER_SYSTEM_PROMPT);
     assert.equal(body.anthropic_version, "bedrock-2023-05-31");
     assert.equal(typeof body.max_tokens, "number");
+  });
+
+  test("tells the model how the passages in the context are separated", () => {
+    // The handler joins chunks with CHUNK_SEPARATOR; the prompt must describe
+    // that same line, or the model is told about a marker it never sees.
+    const separatorLine = CHUNK_SEPARATOR.trim();
+    assert.equal(separatorLine, "---");
+    assert.ok(
+      ANSWER_SYSTEM_PROMPT.includes(`lines containing only ${separatorLine}`),
+      ANSWER_SYSTEM_PROMPT
+    );
   });
 
   test("wraps the context in tags and appends the question", () => {
