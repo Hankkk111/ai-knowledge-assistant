@@ -16,6 +16,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   // A blank question (including one of only zero-width characters) is
   // ignored on submit, so don't present the button as clickable for one.
   const canSubmit = !loading && !isBlankQuery(input);
@@ -39,6 +40,11 @@ export default function App() {
 
     setMessages((prev) => [...prev, { role: "user", content: query }]);
     setInput("");
+    // Clicking "Ask" moves focus to the button, which is then disabled
+    // because the input is empty, so focus fell back to the page and the
+    // next question (or a retry after an error) needed another click in the
+    // box first. Keep the cursor in the question box instead.
+    inputRef.current?.focus();
     setLoading(true);
     setError(null);
 
@@ -144,6 +150,7 @@ export default function App() {
       <form onSubmit={handleSubmit} className="border-t border-white/10 px-6 py-4">
         <div className="max-w-2xl mx-auto flex gap-3">
           <input
+            ref={inputRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask something…"
