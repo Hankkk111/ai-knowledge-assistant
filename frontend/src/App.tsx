@@ -86,52 +86,60 @@ export default function App() {
             </p>
           )}
 
-          {messages.map((msg, i) => (
-            <div key={i}>
-              {msg.role === "user" ? (
-                // break-words: a long URL or identifier in a question,
-                // answer or snippet would otherwise overflow the column
-                // and force horizontal scrolling on narrow screens.
-                <p className="text-paper/90 break-words">
-                  <span className="text-amber font-mono text-xs mr-2">you</span>
-                  {msg.content}
-                </p>
-              ) : (
-                <div>
-                  {/* Answers often come back as paragraphs or numbered
-                      lists; keep their line breaks instead of letting HTML
-                      collapse them into one block of text. */}
-                  <p className="font-serif text-lg leading-relaxed text-paper whitespace-pre-line break-words">
+          {/* A live log, so screen readers announce each new answer when it
+              arrives. "searching…" and errors are announced on their own,
+              but the answer itself was added silently, leaving no cue that
+              the question had been answered. Rendered even when empty,
+              because a live region added together with its first content
+              is often not announced. */}
+          <div role="log" aria-label="Conversation" className="flex flex-col gap-8">
+            {messages.map((msg, i) => (
+              <div key={i}>
+                {msg.role === "user" ? (
+                  // break-words: a long URL or identifier in a question,
+                  // answer or snippet would otherwise overflow the column
+                  // and force horizontal scrolling on narrow screens.
+                  <p className="text-paper/90 break-words">
+                    <span className="text-amber font-mono text-xs mr-2">you</span>
                     {msg.content}
                   </p>
-                  {msg.sources && msg.sources.length > 0 && (
-                    // A labelled list, so screen readers announce the
-                    // snippets as the answer's sources (and how many there
-                    // are) instead of reading them on as more answer text.
-                    // role="list" is kept explicitly because Safari drops
-                    // list semantics from lists styled with list-style: none,
-                    // which Tailwind's preflight applies to every <ul>.
-                    <ul
-                      role="list"
-                      aria-label="Sources"
-                      className="mt-3 border-l-2 border-amber/40 pl-3 flex flex-col gap-1.5"
-                    >
-                      {msg.sources.map((s, j) => (
-                        <li key={j} className="text-xs text-paper/50 font-mono leading-relaxed break-words">
-                          {/* Name the document so snippets from different
-                              sources can be told apart. */}
-                          <span className="text-amber/70 mr-2" title={s.documentId}>
-                            {formatDocumentLabel(s.documentId)}
-                          </span>
-                          {s.snippet}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
+                ) : (
+                  <div>
+                    {/* Answers often come back as paragraphs or numbered
+                        lists; keep their line breaks instead of letting HTML
+                        collapse them into one block of text. */}
+                    <p className="font-serif text-lg leading-relaxed text-paper whitespace-pre-line break-words">
+                      {msg.content}
+                    </p>
+                    {msg.sources && msg.sources.length > 0 && (
+                      // A labelled list, so screen readers announce the
+                      // snippets as the answer's sources (and how many there
+                      // are) instead of reading them on as more answer text.
+                      // role="list" is kept explicitly because Safari drops
+                      // list semantics from lists styled with list-style: none,
+                      // which Tailwind's preflight applies to every <ul>.
+                      <ul
+                        role="list"
+                        aria-label="Sources"
+                        className="mt-3 border-l-2 border-amber/40 pl-3 flex flex-col gap-1.5"
+                      >
+                        {msg.sources.map((s, j) => (
+                          <li key={j} className="text-xs text-paper/50 font-mono leading-relaxed break-words">
+                            {/* Name the document so snippets from different
+                                sources can be told apart. */}
+                            <span className="text-amber/70 mr-2" title={s.documentId}>
+                              {formatDocumentLabel(s.documentId)}
+                            </span>
+                            {s.snippet}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
 
           {/* Announce progress and failures to screen readers, which would
               otherwise get no feedback after submitting a question. */}
