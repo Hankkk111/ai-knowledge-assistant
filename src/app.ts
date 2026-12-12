@@ -79,10 +79,14 @@ export const MAX_ECHOED_PATH_LENGTH = 200;
  * Shortens a request path for quoting in an error message. Node accepts
  * paths of several kilobytes, and echoing one in full would make the 404
  * body as large as the request for no benefit: the start of the path is
- * enough to spot a typo. Longer paths are cut and end with "…".
+ * enough to spot a typo. Longer paths are cut and end with "…". The path is
+ * still percent-encoded, so a cut that lands inside an escape such as "%E2"
+ * backs up to before its "%" rather than quoting a broken "%E…" that reads
+ * like a different character.
  */
 export function truncatePath(path: string, max: number = MAX_ECHOED_PATH_LENGTH): string {
-  return path.length > max ? `${path.slice(0, max)}…` : path;
+  if (path.length <= max) return path;
+  return `${path.slice(0, max).replace(/%[0-9a-f]?$/i, "")}…`;
 }
 
 // Unknown routes would otherwise get Express's default HTML "Cannot GET /x"

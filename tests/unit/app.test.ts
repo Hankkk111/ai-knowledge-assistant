@@ -222,4 +222,11 @@ describe("truncatePath", () => {
   test("cuts a longer path at the limit and marks it with an ellipsis", () => {
     assert.equal(truncatePath("/abcdef", 5), "/abcd…");
   });
+
+  test("does not cut a percent-escape in half", () => {
+    assert.equal(truncatePath("/ab%E2%9C%93", 4), "/ab…");
+    assert.equal(truncatePath("/ab%E2%9C%93", 5), "/ab…");
+    assert.equal(truncatePath("/ab%E2%9C%93", 6), "/ab%E2…");
+    assert.equal(truncatePath("/ab%e2%9c%93", 8), "/ab%e2…");
+  });
 });
