@@ -43,7 +43,10 @@ export function normalizeOrigin(entry: string): string {
  * browser sends `Origin: *`, so as a plain entry it would never match and
  * `http://localhost:5173,*` would still block every other origin.
  */
-export function resolveAllowedOrigins(env: NodeJS.ProcessEnv = process.env): AllowedOrigins {
+export function resolveAllowedOrigins(
+  env: NodeJS.ProcessEnv = process.env,
+  warn: (message: string) => void = console.warn
+): AllowedOrigins {
   const raw = env.CORS_ALLOWED_ORIGINS?.trim();
   if (!raw || raw === "*") return "*";
 
@@ -52,7 +55,29 @@ export function resolveAllowedOrigins(env: NodeJS.ProcessEnv = process.env): All
     .map(normalizeOrigin)
     .filter((origin) => origin.length > 0);
 
-  return origins.length > 0 && !origins.includes("*") ? origins : "*";
+  if (origins.length === 0 || origins.includes("*")) return "*";
+
+  for (const origin of origins) {
+    if (!looksLikeOrigin(origin)) {
+      warn(
+        `CORS_ALLOWED_ORIGINS entry ${JSON.stringify(origin)} has no scheme, so it will never match a browser's Origin header; write it as e.g. "https://${origin}".`
+      );
+    }
+  }
+
+  return origins;
+}
+
+/**
+ * True for an entry shaped like a value a browser can send in its Origin
+ * header: `scheme://host[:port]`, or the literal `null` (sandboxed iframes,
+ * file:// pages). An entry such as `app.example.com` or `localhost:5173`,
+ * written without its scheme, can never match, and every request from that
+ * site would be blocked with no hint why, so resolveAllowedOrigins warns
+ * about it at startup.
+ */
+export function looksLikeOrigin(entry: string): boolean {
+  return entry === "null" || /^[a-z][a-z0-9+.-]*:\/\/[^/]+$/.test(entry);
 }
 
 /**

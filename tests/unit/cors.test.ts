@@ -7,6 +7,7 @@ import app from "../../src/app";
 import {
   CORS_MAX_AGE_SECONDS,
   createCorsMiddleware,
+  looksLikeOrigin,
   normalizeOrigin,
   resolveAllowedOrigins,
   type AllowedOrigins,
@@ -65,6 +66,48 @@ describe("resolveAllowedOrigins", () => {
 
   test("falls back to any origin when the list has no entries", () => {
     assert.equal(resolveAllowedOrigins({ CORS_ALLOWED_ORIGINS: " , ," }), "*");
+  });
+
+  test("warns about entries written without a scheme but keeps the list", () => {
+    const warnings: string[] = [];
+    const origins = resolveAllowedOrigins(
+      { CORS_ALLOWED_ORIGINS: "app.example.com,https://ok.example.com,localhost:5173" },
+      (message) => warnings.push(message)
+    );
+
+    assert.deepEqual(origins, ["app.example.com", "https://ok.example.com", "localhost:5173"]);
+    assert.equal(warnings.length, 2);
+    assert.match(warnings[0], /"app\.example\.com" has no scheme/);
+    assert.match(warnings[0], /"https:\/\/app\.example\.com"/);
+    assert.match(warnings[1], /"localhost:5173" has no scheme/);
+  });
+
+  test("does not warn about valid origins, null or a list containing *", () => {
+    const warnings: string[] = [];
+    const warn = (message: string) => warnings.push(message);
+    resolveAllowedOrigins(
+      { CORS_ALLOWED_ORIGINS: "https://app.example.com,chrome-extension://abcdef,null" },
+      warn
+    );
+    resolveAllowedOrigins({ CORS_ALLOWED_ORIGINS: "app.example.com,*" }, warn);
+    resolveAllowedOrigins({}, warn);
+
+    assert.deepEqual(warnings, []);
+  });
+});
+
+describe("looksLikeOrigin", () => {
+  test("accepts scheme://host[:port] and null", () => {
+    assert.equal(looksLikeOrigin("https://app.example.com"), true);
+    assert.equal(looksLikeOrigin("http://localhost:5173"), true);
+    assert.equal(looksLikeOrigin("chrome-extension://abcdef"), true);
+    assert.equal(looksLikeOrigin("null"), true);
+  });
+
+  test("rejects entries without a scheme or host", () => {
+    assert.equal(looksLikeOrigin("app.example.com"), false);
+    assert.equal(looksLikeOrigin("localhost:5173"), false);
+    assert.equal(looksLikeOrigin("https://"), false);
   });
 });
 
