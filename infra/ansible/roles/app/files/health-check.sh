@@ -13,6 +13,13 @@
 
 set -euo pipefail
 
+BASE_URL="${BASE_URL:-}"
+# Trim surrounding whitespace first: a value copied from an .env file or a CI
+# secret often ends in a space or newline, which curl would send as part of
+# the URL and fail with HTTP 000, and which would also hide a trailing slash
+# from the loop below. A value that is only whitespace counts as unset.
+BASE_URL="${BASE_URL#"${BASE_URL%%[![:space:]]*}"}"
+BASE_URL="${BASE_URL%"${BASE_URL##*[![:space:]]}"}"
 BASE_URL="${BASE_URL:-http://localhost:3000}"
 # Drop trailing slashes, so BASE_URL=https://host/ requests /health rather
 # than //health, which the API answers with a 404.

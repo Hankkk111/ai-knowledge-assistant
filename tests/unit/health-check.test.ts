@@ -115,6 +115,12 @@ describe("scripts/health-check.sh /health check", () => {
     assert.match(output, /Checking http:\/\/127\.0\.0\.1:\d+\/health \.\.\./);
   });
 
+  test("ignores whitespace around BASE_URL, including after a trailing slash", async () => {
+    const { code, output } = await runAgainst('{"status":"ok"}', 200, "/ \n");
+    assert.equal(code, 0, output);
+    assert.match(output, /Checking http:\/\/127\.0\.0\.1:\d+\/health \.\.\./);
+  });
+
   test("fails when the body reports another status", async () => {
     const { code, output } = await runAgainst('{"status": "degraded"}');
     assert.equal(code, 1);
