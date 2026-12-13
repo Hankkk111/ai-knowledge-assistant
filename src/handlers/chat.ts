@@ -129,6 +129,24 @@ export function buildSources(
 // stitch a sentence from one chunk onto an unrelated one.
 export const CHUNK_SEPARATOR = "\n\n---\n\n";
 
+// A line made only of `---` inside a chunk, e.g. a Markdown horizontal rule
+// or YAML front matter delimiter, looks exactly like CHUNK_SEPARATOR, and the
+// system prompt tells the model that such a line starts a separate passage.
+const SEPARATOR_LINE = /^([ \t]*)---([ \t]*)$/gm;
+
+/**
+ * Prepares one chunk for the context sent to the model: trims it and
+ * rewrites any line that contains only `---` as `- - -`. Without this, a
+ * chunk from a Markdown document with a horizontal rule would be read as two
+ * unrelated passages, and the model would refuse to connect a heading above
+ * the rule with the text below it. `- - -` is still a horizontal rule in
+ * Markdown, so the chunk keeps its meaning. Longer runs (`----`) are left
+ * alone, since the prompt only describes lines of exactly `---`.
+ */
+export function prepareChunkForContext(content: string): string {
+  return content.trim().replace(SEPARATOR_LINE, "$1- - -$2");
+}
+
 // Seconds a client should wait before retrying after Bedrock throttled us.
 export const THROTTLED_RETRY_AFTER_SECONDS = 5;
 
@@ -263,7 +281,7 @@ export function createChatHandler(
         return;
       }
 
-      const context = chunks.map((c) => c.content.trim()).join(CHUNK_SEPARATOR);
+      const context = chunks.map((c) => prepareChunkForContext(c.content)).join(CHUNK_SEPARATOR);
       const answer = await deps.generateAnswer(trimmedQuery, context);
 
       const response: ChatResponse = {

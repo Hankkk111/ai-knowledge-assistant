@@ -15,6 +15,7 @@ import {
   THROTTLED_RETRY_AFTER_SECONDS,
   SNIPPET_LENGTH,
   NO_CONTEXT_ANSWER,
+  prepareChunkForContext,
   type ChatDependencies,
 } from "../../src/handlers/chat";
 import { BedrockTimeoutError } from "../../src/services/bedrockClient";
@@ -108,6 +109,25 @@ describe("POST /chat handler", () => {
     assert.equal(
       calls.generateAnswer[0][1],
       "Refunds take 5 days.\n\n---\n\nShipping is free."
+    );
+  });
+
+  test("rewrites a --- line inside a chunk so it is not read as a chunk separator", async () => {
+    const { deps, calls } = fakeDeps({
+      findRelevantChunks: async () => [
+        chunk("doc-a", "## Refunds\n\n---\n\nRefunds take 5 days."),
+        chunk("doc-b", "Shipping is free."),
+      ],
+    });
+    const { res } = mockResponse();
+
+    await createChatHandler(deps)(mockRequest({ query: "refunds?" }), res);
+
+    const context = calls.generateAnswer[0][1];
+    assert.equal(context.split(CHUNK_SEPARATOR).length, 2);
+    assert.equal(
+      context,
+      "## Refunds\n\n- - -\n\nRefunds take 5 days.\n\n---\n\nShipping is free."
     );
   });
 
@@ -582,5 +602,23 @@ describe("buildSources", () => {
     const [, context] = calls.generateAnswer[0];
     assert.match(context, /Annual leave is 20 days\./);
     assert.match(context, /Sick leave is 10 days\./);
+  });
+});
+
+describe("prepareChunkForContext", () => {
+  test("trims the chunk", () => {
+    assert.equal(prepareChunkForContext("\n  Refunds take 5 days.\n\n"), "Refunds take 5 days.");
+  });
+
+  test("rewrites every line made only of ---, keeping surrounding spaces", () => {
+    assert.equal(
+      prepareChunkForContext("---\ntitle: Refunds\n---\nBody\n  ---  \nEnd"),
+      "- - -\ntitle: Refunds\n- - -\nBody\n  - - -  \nEnd"
+    );
+  });
+
+  test("leaves --- inside text and longer dash runs alone", () => {
+    const text = "Pages 1---3\n----\na --- b";
+    assert.equal(prepareChunkForContext(text), text);
   });
 });
