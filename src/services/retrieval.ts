@@ -51,13 +51,40 @@ export function resolveMaxChunkDistance(
   return undefined;
 }
 
+/**
+ * Reads the optional CHUNK_LIMIT, the number of chunks retrieved per
+ * question. Fewer chunks make answers cheaper and more focused; more help
+ * when the indexed documents are split into small chunks and an answer needs
+ * several of them. Only a plain whole number from 1 to MAX_CHUNK_LIMIT is
+ * accepted. Anything else ("abc", "0", "50", "2.5") is ignored with a warning
+ * that names it, and DEFAULT_CHUNK_LIMIT is used, rather than letting every
+ * question fail later with a RangeError from findRelevantChunks. Unset or
+ * blank is the normal case and is not reported.
+ */
+export function resolveChunkLimit(
+  env: NodeJS.ProcessEnv = process.env,
+  warn: (message: string) => void = console.warn
+): number {
+  const raw = env.CHUNK_LIMIT?.trim();
+  if (!raw) return DEFAULT_CHUNK_LIMIT;
+
+  const limit = /^\d+$/.test(raw) ? Number(raw) : NaN;
+  if (limit >= 1 && limit <= MAX_CHUNK_LIMIT) return limit;
+
+  warn(
+    `Ignoring CHUNK_LIMIT=${JSON.stringify(raw)}: it must be a whole number from 1 to ${MAX_CHUNK_LIMIT}. Using ${DEFAULT_CHUNK_LIMIT}.`
+  );
+  return DEFAULT_CHUNK_LIMIT;
+}
+
 // Read once at startup, so an invalid value is reported once rather than on
 // every question.
 const MAX_CHUNK_DISTANCE = resolveMaxChunkDistance();
+const CHUNK_LIMIT = resolveChunkLimit();
 
 export async function findRelevantChunks(
   queryEmbedding: number[],
-  limit: number = DEFAULT_CHUNK_LIMIT,
+  limit: number = CHUNK_LIMIT,
   db: Queryable = pool,
   maxDistance: number | undefined = MAX_CHUNK_DISTANCE
 ): Promise<DocumentChunk[]> {

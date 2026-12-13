@@ -5,6 +5,7 @@ import {
   DEFAULT_CHUNK_LIMIT,
   MAX_CHUNK_LIMIT,
   normalizeMetadata,
+  resolveChunkLimit,
   resolveMaxChunkDistance,
   type Queryable,
 } from "../../src/services/retrieval";
@@ -139,6 +140,42 @@ describe("resolveMaxChunkDistance", () => {
     }
     assert.deepEqual(warnings, []);
     assert.equal(resolveMaxChunkDistance({ MAX_CHUNK_DISTANCE: "  " }), undefined);
+  });
+});
+
+describe("resolveChunkLimit", () => {
+  test("is DEFAULT_CHUNK_LIMIT when CHUNK_LIMIT is not set or blank", () => {
+    assert.equal(resolveChunkLimit({}), DEFAULT_CHUNK_LIMIT);
+    assert.equal(resolveChunkLimit({ CHUNK_LIMIT: "  " }), DEFAULT_CHUNK_LIMIT);
+  });
+
+  for (const [raw, expected] of [
+    ["1", 1],
+    [" 8 ", 8],
+    ["08", 8],
+    [String(MAX_CHUNK_LIMIT), MAX_CHUNK_LIMIT],
+  ] as Array<[string, number]>) {
+    test(`parses ${JSON.stringify(raw)} as ${expected}`, () => {
+      assert.equal(resolveChunkLimit({ CHUNK_LIMIT: raw }), expected);
+    });
+  }
+
+  for (const raw of ["abc", "0", "-3", "2.5", "1e1", "0x5", String(MAX_CHUNK_LIMIT + 1)]) {
+    test(`ignores ${JSON.stringify(raw)} with a warning that names it`, () => {
+      const warnings: string[] = [];
+      const limit = resolveChunkLimit({ CHUNK_LIMIT: raw }, (m) => warnings.push(m));
+      assert.equal(limit, DEFAULT_CHUNK_LIMIT);
+      assert.equal(warnings.length, 1);
+      assert.ok(warnings[0].startsWith(`Ignoring CHUNK_LIMIT=${JSON.stringify(raw)}:`));
+    });
+  }
+
+  test("does not warn for an unset, blank or valid value", () => {
+    const warnings: string[] = [];
+    for (const raw of [undefined, "", "  ", "3"]) {
+      resolveChunkLimit({ CHUNK_LIMIT: raw }, (m) => warnings.push(m));
+    }
+    assert.deepEqual(warnings, []);
   });
 });
 
