@@ -14,6 +14,7 @@ import {
   EMBEDDING_TIMEOUT_MS,
   invokeModel,
 } from "../../src/services/bedrockClient";
+import { readLambdaTimeoutMs } from "./helpers/lambdaTimeout";
 
 // A real SDK client pointed at a local server (HTTP/2, the Bedrock client's
 // default), so these tests cover how the
@@ -80,6 +81,13 @@ describe("invokeModel", () => {
   });
 });
 
-test("both Bedrock limits together fit in the 30-second Lambda timeout", () => {
-  assert.ok(EMBEDDING_TIMEOUT_MS + ANSWER_TIMEOUT_MS < 30_000);
+// Read from infra/lambda.tf, so lowering the Lambda timeout there without
+// also lowering these limits fails here instead of in production, where API
+// Gateway would answer a slow question with its own generic error.
+test("both Bedrock limits together fit in the Lambda timeout from infra/lambda.tf", () => {
+  const lambdaTimeoutMs = readLambdaTimeoutMs();
+  assert.ok(
+    EMBEDDING_TIMEOUT_MS + ANSWER_TIMEOUT_MS < lambdaTimeoutMs,
+    `${EMBEDDING_TIMEOUT_MS} + ${ANSWER_TIMEOUT_MS} ms must be under the ${lambdaTimeoutMs} ms Lambda timeout`
+  );
 });
