@@ -80,6 +80,13 @@ Unit tests, no AWS or database needed (Bedrock and Postgres are stubbed):
 
     npm test
 
+Some of these tests also keep values that live in separate files in step, so changing one without the other fails `npm test` instead of a deployment:
+
+- the `embedding vector(N)` column in src/db/schema.sql must equal EMBEDDING_DIMENSIONS in src/services/embedding.ts
+- MAX_QUERY_LENGTH in frontend/src/api.ts must equal the API's in src/handlers/chat.ts
+- EMBEDDING_TIMEOUT_MS + ANSWER_TIMEOUT_MS (src/services/bedrockClient.ts) must be under the Lambda `timeout` in infra/lambda.tf, and the frontend's REQUEST_TIMEOUT_MS must be longer than it
+- infra/ansible/roles/app/files/health-check.sh must be identical to scripts/health-check.sh
+
 Type-check the backend and its unit tests (tsx runs the tests without type-checking them):
 
     npm run typecheck
@@ -192,6 +199,7 @@ Exit codes: 0 when every check passes, 1 when any check fails (each failure is p
 - frontend/src/types.ts, chat message and source types
 - infra/*.tf, Terraform resource definitions
 - tests/unit/*.test.ts, backend unit tests (`npm test`)
+- tests/unit/helpers/, shared test helpers (e.g. reading the Lambda timeout from infra/lambda.tf)
 - tests/integration/test_deployment.py, pytest checks against a running deployment
 - scripts/health-check.sh, checks a deployment's /health endpoint (run by the health-check workflow)
 
