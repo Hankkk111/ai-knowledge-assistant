@@ -617,6 +617,13 @@ describe("prepareChunkForContext", () => {
     );
   });
 
+  test("also rewrites --- lines that end with CRLF, keeping the line endings", () => {
+    assert.equal(
+      prepareChunkForContext("---\r\ntitle: Refunds\r\n--- \r\nBody"),
+      "- - -\r\ntitle: Refunds\r\n- - - \r\nBody"
+    );
+  });
+
   test("leaves --- inside text and longer dash runs alone", () => {
     const text = "Pages 1---3\n----\na --- b";
     assert.equal(prepareChunkForContext(text), text);
