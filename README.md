@@ -56,11 +56,14 @@ Configuration, all optional (defaults match the local setup above):
 | DB_NAME | ai_knowledge_assistant | Postgres database |
 | DB_USER / DB_PASSWORD | postgres / postgres | Postgres credentials |
 | BEDROCK_REGION | us-east-1 | Region for Bedrock embedding and generation calls |
+| ANSWER_MODEL_ID | anthropic.claude-3-5-sonnet-20241022-v2:0 | Bedrock model (or inference profile) that writes the answers |
 | CHUNK_LIMIT | 5 | Number of chunks retrieved and sent to the model per question (1 to 20) |
 | MAX_CHUNK_DISTANCE | unset (no cut-off) | Largest cosine distance (0 to 2) a retrieved chunk may have from the question |
 | CORS_ALLOWED_ORIGINS | unset (any origin) | Comma-separated browser origins allowed to call the API |
 
 PORT and DB_PORT must be a plain decimal number from 1 to 65535. Any other value (blank, `abc`, `70000`, `0x1538`, `5432.0`) is ignored and the default is used, with a warning in the log that names the ignored value (a blank value is used as unset, without a warning). A blank BEDROCK_REGION also falls back to the default, and letter case is ignored (`US-WEST-2` is used as `us-west-2`). A BEDROCK_REGION that is not shaped like an AWS region name (e.g. `us_west_2`, `us-west` or an endpoint URL) is ignored too, with a warning, and us-east-1 is used.
+
+ANSWER_MODEL_ID is trimmed, and a blank value falls back to the default. It can be a model ID, a cross-region inference profile ID (e.g. `us.anthropic.claude-3-5-sonnet-20241022-v2:0`) or an ARN. The answer request uses the Anthropic Messages format, so the model must be a Claude model that is enabled in BEDROCK_REGION; a value that names no Anthropic model and is not an ARN (e.g. `amazon.nova-pro-v1:0`) is ignored, with a warning in the log at startup, and the default is used. The embedding model is fixed, since the `vector(1024)` column in src/db/schema.sql depends on it.
 
 DB_HOST, DB_NAME and DB_USER are trimmed, so a stray space or newline (e.g. from an .env file) doesn't break the connection, and a blank value falls back to the default. DB_PASSWORD is used exactly as given.
 
