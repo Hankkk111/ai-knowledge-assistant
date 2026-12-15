@@ -113,7 +113,13 @@ fi
 # --- 2. systemd service check (only meaningful when run on the host) ---
 if [[ "$CHECK_SERVICE" == "true" ]]; then
   log "Checking systemd service '${SERVICE_NAME}' ..."
-  if systemctl is-active --quiet "$SERVICE_NAME"; then
+  # Run off the host (e.g. on a laptop or in a container), systemctl is
+  # missing and the check used to report the service as "not active" with an
+  # empty status, plus a "command not found" from bash, which looks like the
+  # service is down. Say what is actually wrong instead.
+  if ! command -v systemctl >/dev/null 2>&1; then
+    fail "systemctl not found; --remote-service must be run on the host where ${SERVICE_NAME} runs under systemd"
+  elif systemctl is-active --quiet "$SERVICE_NAME"; then
     log "OK: ${SERVICE_NAME} is active"
   else
     fail "${SERVICE_NAME} is not active (systemctl status: $(systemctl is-active "$SERVICE_NAME" || true))"

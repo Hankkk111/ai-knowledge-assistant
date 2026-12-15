@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const SCRIPT = join(__dirname, "../../scripts/health-check.sh");
@@ -53,6 +54,39 @@ describe("scripts/health-check.sh arguments", () => {
       assert.doesNotMatch(result.stdout, /Checking/);
     });
   }
+});
+
+describe("scripts/health-check.sh --remote-service without systemd", () => {
+  // Builds a PATH with only the tools the script needs besides systemctl, so
+  // the test behaves the same on hosts that do have systemd.
+  function pathWithoutSystemctl(): string {
+    const dir = mkdtempSync(join(tmpdir(), "health-check-path-"));
+    for (const tool of ["curl", "date", "mktemp", "rm", "grep", "sed", "head", "tr", "wc", "df", "awk"]) {
+      const found = spawnSync("bash", ["-c", `command -v ${tool}`], {
+        encoding: "utf8",
+        env: { PATH: "/usr/local/bin:/usr/bin:/bin" },
+      }).stdout.trim();
+      if (found) symlinkSync(found, join(dir, tool));
+    }
+    return dir;
+  }
+
+  test("reports that systemctl is missing instead of a blank service status", () => {
+    const path = pathWithoutSystemctl();
+    try {
+      // Resolve bash up front: the child's PATH no longer contains it.
+      const bash = spawnSync("bash", ["-c", "command -v bash"], { encoding: "utf8" }).stdout.trim();
+      const result = spawnSync(bash, [SCRIPT, "--remote-service"], {
+        encoding: "utf8",
+        env: { ...process.env, PATH: path, BASE_URL: "http://127.0.0.1:9" },
+      });
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /FAIL: systemctl not found; --remote-service must be run on the host/);
+      assert.doesNotMatch(result.stderr, /command not found|is not active/);
+    } finally {
+      rmSync(path, { recursive: true, force: true });
+    }
+  });
 });
 
 // Runs the script against a local server whose /health answers with `body`.
