@@ -47,7 +47,37 @@ export function parseAnswerResponse(body: unknown): string {
   return text;
 }
 
-export const ANSWER_MODEL_ID = "anthropic.claude-3-5-sonnet-20241022-v2:0";
+export const DEFAULT_ANSWER_MODEL_ID = "anthropic.claude-3-5-sonnet-20241022-v2:0";
+
+/**
+ * Picks the Bedrock model that writes the answers. `ANSWER_MODEL_ID`
+ * overrides the default, e.g. to use a newer Claude model or a cross-region
+ * inference profile such as `us.anthropic.claude-3-5-sonnet-20241022-v2:0`
+ * without a code change. The value is trimmed and a blank one counts as
+ * unset. buildAnswerRequest sends an Anthropic Messages body, which other
+ * providers' models reject with a ValidationException on every question, so
+ * a value that names no Anthropic model (and is not an ARN, which may point
+ * at an application inference profile) is ignored with a warning that names
+ * it, and the default is used instead.
+ */
+export function resolveAnswerModelId(
+  env: NodeJS.ProcessEnv = process.env,
+  warn: (message: string) => void = console.warn
+): string {
+  const raw = env.ANSWER_MODEL_ID?.trim();
+  if (!raw) return DEFAULT_ANSWER_MODEL_ID;
+
+  if (!/\s/.test(raw) && (raw.includes("anthropic.") || raw.startsWith("arn:"))) return raw;
+
+  warn(
+    `Ignoring ANSWER_MODEL_ID=${JSON.stringify(raw)}: it must be an Anthropic model ID, inference profile ID or ARN, such as ${DEFAULT_ANSWER_MODEL_ID}. Using the default.`
+  );
+  return DEFAULT_ANSWER_MODEL_ID;
+}
+
+// Read once at startup, so an invalid value is reported once rather than on
+// every question.
+export const ANSWER_MODEL_ID = resolveAnswerModelId();
 export const ANSWER_MAX_TOKENS = 1000;
 
 /**
