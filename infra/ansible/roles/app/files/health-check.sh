@@ -78,6 +78,18 @@ fail() {
   FAILED=1
 }
 
+# Prints at most BODY_PREVIEW_BYTES of the response body, on one line, with
+# "..." when it was cut: a proxy's HTML error page would otherwise flood the
+# log.
+body_preview() {
+  local preview
+  preview=$(head -c "$BODY_PREVIEW_BYTES" "$RESPONSE_FILE" | tr '\r\n' '  ')
+  if [[ $(wc -c < "$RESPONSE_FILE") -gt "$BODY_PREVIEW_BYTES" ]]; then
+    preview="${preview}..."
+  fi
+  printf '%s' "$preview"
+}
+
 # --- 1. HTTP health check ---
 # Use a private temp file: a fixed /tmp path collides when two checks run at
 # once (e.g. cron overlapping a manual run) and is left behind if the script
@@ -92,19 +104,20 @@ HTTP_STATUS=$(curl -s -o "$RESPONSE_FILE" -w "%{http_code}" --max-time 10 "${BAS
 HTTP_STATUS="${HTTP_STATUS:-000}"
 
 if [[ "$HTTP_STATUS" != "200" ]]; then
-  fail "Health endpoint returned HTTP ${HTTP_STATUS} (expected 200)"
+  # Quote the body when there is one: the API's or API Gateway's error text
+  # (e.g. {"message":"Internal server error"}) says more about the failure
+  # than the status code alone.
+  if [[ -s "$RESPONSE_FILE" ]]; then
+    fail "Health endpoint returned HTTP ${HTTP_STATUS} (expected 200; body: $(body_preview))"
+  else
+    fail "Health endpoint returned HTTP ${HTTP_STATUS} (expected 200)"
+  fi
 else
   # Allow whitespace around the colon: a pretty-printed body such as
   # {"status": "ok"} is just as healthy as the compact one this API sends.
   STATUS_FIELD=$(grep -oE '"status"[[:space:]]*:[[:space:]]*"[^"]*"' "$RESPONSE_FILE" | sed -E 's/.*"([^"]*)"$/\1/' || echo "")
   if [[ "$STATUS_FIELD" != "ok" ]]; then
-    # Quote at most BODY_PREVIEW_BYTES of the body, on one line: a proxy's
-    # HTML error page answered with 200 would otherwise flood the log.
-    BODY_PREVIEW=$(head -c "$BODY_PREVIEW_BYTES" "$RESPONSE_FILE" | tr '\r\n' '  ')
-    if [[ $(wc -c < "$RESPONSE_FILE") -gt "$BODY_PREVIEW_BYTES" ]]; then
-      BODY_PREVIEW="${BODY_PREVIEW}..."
-    fi
-    fail "Health endpoint body did not report status=ok (got: ${BODY_PREVIEW})"
+    fail "Health endpoint body did not report status=ok (got: $(body_preview))"
   else
     log "OK: health endpoint responding normally"
   fi

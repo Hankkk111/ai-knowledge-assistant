@@ -202,4 +202,19 @@ describe("scripts/health-check.sh /health check", () => {
     assert.equal(code, 1);
     assert.match(output, /returned HTTP 503/);
   });
+
+  test("quotes the error body of a non-200 response", async () => {
+    const { code, output } = await runAgainst('{"message":\n"Internal server error"}', 502);
+    assert.equal(code, 1);
+    assert.match(
+      output,
+      /returned HTTP 502 \(expected 200; body: \{"message": "Internal server error"\}\)/
+    );
+  });
+
+  test("cuts a long error body down to a short preview", async () => {
+    const { code, output } = await runAgainst(`<html>${"x".repeat(5000)}</html>`, 503);
+    assert.equal(code, 1);
+    assert.match(output, new RegExp(`body: <html>x{194}\\.\\.\\.\\)`));
+  });
 });
