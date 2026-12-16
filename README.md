@@ -77,7 +77,7 @@ Postgres connections time out after 5 seconds and individual queries after 10 se
 
 Bedrock calls are limited too, SDK retries included: 5 seconds for the embedding and 22 seconds for the answer (EMBEDDING_TIMEOUT_MS and ANSWER_TIMEOUT_MS in src/services/bedrockClient.ts). A call that takes longer is aborted and /chat returns a 504.
 
-Stopping the dev server with Ctrl+C (SIGINT) or SIGTERM stops accepting new connections, lets in-flight requests finish and closes the Postgres pool before exiting with code 0. If that takes longer than 10 seconds (SHUTDOWN_TIMEOUT_MS in src/shutdown.ts), for example because a request is stuck on a stalled Bedrock call, the process logs a message and exits with code 1 instead of hanging. A second Ctrl+C while shutting down is ignored.
+Stopping the dev server with Ctrl+C (SIGINT) or SIGTERM stops accepting new connections, lets in-flight requests finish and closes the Postgres pool before exiting with code 0. If that takes longer than 10 seconds (SHUTDOWN_TIMEOUT_MS in src/shutdown.ts), for example because a request is stuck on a stalled Bedrock call, the process logs a message and exits with code 1 instead of hanging. If the server or the pool fails to close, the other is still closed and the process exits with code 1. A second Ctrl+C while shutting down is ignored.
 
 Unit tests, no AWS or database needed (Bedrock and Postgres are stubbed):
 

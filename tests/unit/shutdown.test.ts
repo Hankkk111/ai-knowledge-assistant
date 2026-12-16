@@ -42,12 +42,21 @@ test("shutdown ignores a second signal while already shutting down", async () =>
   assert.deepEqual(exitCodes, [0]);
 });
 
-test("shutdown exits with 1 and skips the pool when the server fails to close", async (t) => {
+test("shutdown still closes the pool, then exits with 1, when the server fails to close", async (t) => {
   t.mock.method(console, "error", () => {});
   const { calls, exitCodes, handler } = fakes(new Error("not running"));
   await handler("SIGTERM");
-  assert.deepEqual(calls, ["server.close"]);
+  assert.deepEqual(calls, ["server.close", "pool.end"]);
   assert.deepEqual(exitCodes, [1]);
+});
+
+test("shutdown exits with 1 once when both the server and the pool fail to close", async (t) => {
+  const errors = t.mock.method(console, "error", () => {});
+  const { calls, exitCodes, handler } = fakes(new Error("not running"), new Error("pool already ended"));
+  await handler("SIGTERM");
+  assert.deepEqual(calls, ["server.close", "pool.end"]);
+  assert.deepEqual(exitCodes, [1]);
+  assert.equal(errors.mock.callCount(), 2);
 });
 
 test("shutdown exits with 1 when closing the pool fails", async (t) => {

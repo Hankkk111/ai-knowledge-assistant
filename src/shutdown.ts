@@ -54,18 +54,28 @@ export function createShutdownHandler({
     // Don't let the timer itself keep the event loop alive.
     timer.unref?.();
 
+    let failed = false;
     try {
       await new Promise<void>((resolve, reject) =>
         server.close((err) => (err ? reject(err) : resolve()))
       );
-      await pool.end();
-      if (!timedOut) exit(0);
     } catch (err) {
-      if (timedOut) return;
-      console.error("Error during shutdown:", err);
-      exit(1);
+      failed = true;
+      if (!timedOut) console.error("Error closing the HTTP server:", err);
+    }
+
+    // Close the pool even when the server failed to close (e.g. it was never
+    // listening), so open Postgres connections are still ended cleanly
+    // instead of being dropped when the process exits.
+    try {
+      await pool.end();
+    } catch (err) {
+      failed = true;
+      if (!timedOut) console.error("Error closing the Postgres pool:", err);
     } finally {
       clearTimeout(timer);
     }
+
+    if (!timedOut) exit(failed ? 1 : 0);
   };
 }
