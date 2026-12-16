@@ -9,6 +9,7 @@ import {
 } from "../../src/services/embedding";
 import {
   ANSWER_SYSTEM_PROMPT,
+  REFUSAL_ANSWER,
   buildAnswerRequest,
   escapeContextTags,
   parseAnswerResponse,
@@ -125,6 +126,21 @@ describe("parseAnswerResponse", () => {
       const body = { content: [{ type: "text", text }], stop_reason: "max_tokens" };
       assert.equal(parseAnswerResponse(body), text.trim());
     }
+  });
+
+  test("replaces a refusal with a fixed message, even when it left partial text", () => {
+    assert.equal(parseAnswerResponse({ content: [], stop_reason: "refusal" }), REFUSAL_ANSWER);
+    assert.equal(
+      parseAnswerResponse({
+        content: [{ type: "text", text: "The first step is to" }],
+        stop_reason: "refusal",
+      }),
+      REFUSAL_ANSWER
+    );
+  });
+
+  test("still rejects a refusal body with no content array", () => {
+    assert.throws(() => parseAnswerResponse({ stop_reason: "refusal" }), /content array/);
   });
 
   test("does not add an ellipsis to a complete answer", () => {

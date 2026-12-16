@@ -1,6 +1,9 @@
 import { InvokeModelCommand } from "@aws-sdk/client-bedrock-runtime";
 import { ANSWER_TIMEOUT_MS, decodeJsonBody, invokeModel } from "./bedrockClient";
 
+/** Returned when the model stops with stop_reason "refusal". */
+export const REFUSAL_ANSWER = "The assistant declined to answer that question.";
+
 /**
  * Extracts the generated text from an Anthropic Messages response body.
  * Joins all text blocks and throws a descriptive error if there are none
@@ -8,13 +11,22 @@ import { ANSWER_TIMEOUT_MS, decodeJsonBody, invokeModel } from "./bedrockClient"
  * `content[0].text`. Leading and trailing whitespace is removed: the model
  * sometimes opens with a blank line, and the frontend keeps line breaks
  * (whitespace-pre-line), so it would show up as an empty line above the
- * answer. An answer cut off by the token limit ends with "…".
+ * answer. An answer cut off by the token limit ends with "…", and a refusal
+ * is replaced with REFUSAL_ANSWER.
  */
 export function parseAnswerResponse(body: unknown): string {
   const content = (body as { content?: unknown } | null)?.content;
 
   if (!Array.isArray(content)) {
     throw new Error("Bedrock response did not contain a content array");
+  }
+
+  // Newer Claude models (selectable with ANSWER_MODEL_ID) stop with
+  // "refusal" when they decline to continue. The content is then empty or
+  // ends mid-sentence, which would surface as a 502 or as a truncated answer
+  // that reads as complete, so reply with a fixed message instead.
+  if ((body as { stop_reason?: unknown }).stop_reason === "refusal") {
+    return REFUSAL_ANSWER;
   }
 
   const text = content
