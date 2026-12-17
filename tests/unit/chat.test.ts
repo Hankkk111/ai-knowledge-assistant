@@ -10,6 +10,7 @@ import {
   createChatHandler,
   dedupeChunks,
   isModelTimeoutError,
+  isTemporaryDatabaseError,
   isThrottlingError,
   MAX_QUERY_LENGTH,
   THROTTLED_RETRY_AFTER_SECONDS,
@@ -373,6 +374,28 @@ describe("POST /chat handler", () => {
     });
   });
 
+  test("returns 503 with Retry-After when Postgres has no free connections", async (t) => {
+    t.mock.method(console, "error", () => {});
+    const tooManyClients = Object.assign(new Error("sorry, too many clients already"), {
+      code: "53300",
+    });
+    const { deps, calls } = fakeDeps({
+      findRelevantChunks: async () => {
+        throw tooManyClients;
+      },
+    });
+    const { res, captured } = mockResponse();
+
+    await createChatHandler(deps)(mockRequest({ query: "anything" }), res);
+
+    assert.equal(captured.statusCode, 503);
+    assert.equal(captured.headers["retry-after"], String(THROTTLED_RETRY_AFTER_SECONDS));
+    assert.deepEqual(captured.body, {
+      error: "The assistant is busy right now. Please try again in a few seconds.",
+    });
+    assert.equal(calls.generateAnswer.length, 0);
+  });
+
   test("returns 504 when the Bedrock model times out", async (t) => {
     t.mock.method(console, "error", () => {});
     const timedOut = Object.assign(new Error("Model has timed out"), {
@@ -445,6 +468,32 @@ describe("isThrottlingError", () => {
     assert.equal(isThrottlingError({ name: "ValidationException", $metadata: { httpStatusCode: 400 } }), false);
     assert.equal(isThrottlingError(null), false);
     assert.equal(isThrottlingError("ThrottlingException"), false);
+  });
+});
+
+describe("isTemporaryDatabaseError", () => {
+  test("recognises Postgres running out of connections (53300)", () => {
+    assert.equal(
+      isTemporaryDatabaseError(Object.assign(new Error("sorry, too many clients already"), { code: "53300" })),
+      true
+    );
+  });
+
+  test("recognises Postgres starting up or shutting down (57P03)", () => {
+    assert.equal(
+      isTemporaryDatabaseError(Object.assign(new Error("the database system is starting up"), { code: "57P03" })),
+      true
+    );
+  });
+
+  test("does not treat other database or network failures as temporary", () => {
+    // 42P01: undefined_table, e.g. schema.sql was never run.
+    assert.equal(isTemporaryDatabaseError({ code: "42P01" }), false);
+    assert.equal(isTemporaryDatabaseError({ code: "ECONNREFUSED" }), false);
+    assert.equal(isTemporaryDatabaseError({ code: 53300 }), false);
+    assert.equal(isTemporaryDatabaseError(new Error("Query read timeout")), false);
+    assert.equal(isTemporaryDatabaseError(null), false);
+    assert.equal(isTemporaryDatabaseError("53300"), false);
   });
 });
 

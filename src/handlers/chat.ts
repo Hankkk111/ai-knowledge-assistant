@@ -177,6 +177,27 @@ export function isThrottlingError(err: unknown): boolean {
 }
 
 /**
+ * SQLSTATE codes Postgres uses when it cannot take a new connection right
+ * now: 53300 (too_many_connections, "sorry, too many clients already") when
+ * max_connections is reached, e.g. while several Lambda instances each open
+ * their own pool, and 57P03 (cannot_connect_now) while the server is
+ * starting up, shutting down or recovering. Both clear on their own.
+ */
+const TEMPORARY_DATABASE_ERROR_CODES = new Set(["53300", "57P03"]);
+
+/**
+ * True when Postgres refused the connection for a temporary reason (see
+ * TEMPORARY_DATABASE_ERROR_CODES). pg exposes the SQLSTATE as `code`. Like
+ * Bedrock throttling, that is worth retrying in a few seconds, so it is
+ * reported as 503 with Retry-After instead of the generic 502.
+ */
+export function isTemporaryDatabaseError(err: unknown): boolean {
+  if (typeof err !== "object" || err === null) return false;
+  const { code } = err as { code?: unknown };
+  return typeof code === "string" && TEMPORARY_DATABASE_ERROR_CODES.has(code);
+}
+
+/**
  * True when Bedrock gave up because the model took too long to process the
  * request (ModelTimeoutException, HTTP 408), or we gave up waiting for it
  * (BedrockTimeoutError from src/services/bedrockClient.ts). That is a timeout rather than a
@@ -292,7 +313,7 @@ export function createChatHandler(
       res.json(response);
     } catch (err) {
       console.error("Chat request failed:", err);
-      if (isThrottlingError(err)) {
+      if (isThrottlingError(err) || isTemporaryDatabaseError(err)) {
         res
           .status(503)
           .set("Retry-After", String(THROTTLED_RETRY_AFTER_SECONDS))
