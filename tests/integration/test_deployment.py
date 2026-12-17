@@ -8,7 +8,11 @@ import time
 import requests
 import pytest
 
-BASE_URL = os.environ.get("BASE_URL", "http://3.80.63.201:3000")
+# Strip surrounding whitespace and trailing slashes, as scripts/health-check.sh
+# does: a value copied from a CI secret often ends in a newline or "/", which
+# would make every request fail as an invalid URL or hit "//health" (a 404).
+# A blank value counts as unset.
+BASE_URL = (os.environ.get("BASE_URL", "").strip() or "http://3.80.63.201:3000").rstrip("/")
 TIMEOUT_SECONDS = 10
 
 
