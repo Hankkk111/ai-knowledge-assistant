@@ -177,6 +177,15 @@ It always requests `${BASE_URL}/health` (10-second timeout; whitespace around BA
 
 Exit codes: 0 when every check passes, 1 when any check fails (each failure is printed to stderr), 2 for an unknown argument or an invalid `DISK_THRESHOLD_PERCENT` (e.g. `85%`), so a typo such as `--remote-services` can't silently skip the host checks.
 
+## Integration tests
+
+tests/integration/test_deployment.py sends real requests to a running deployment: /health returns `{"status": "ok"}` within 2 seconds, /chat rejects a missing or non-string `query` with 400, and an unknown route gets a 404. None of them reach Bedrock or the database, so they also pass against a local `npm run dev` server without Postgres:
+
+    pip install -r tests/integration/requirements.txt
+    BASE_URL=http://localhost:3000 pytest tests/integration/test_deployment.py -v
+
+BASE_URL defaults to the EC2 deployment; whitespace around it and trailing slashes are ignored. Each request times out after 10 seconds. The Integration Tests workflow runs them against the Lambda and EC2 deployments on every push to main and once a day.
+
 ## Project structure
 
 - src/app.ts, Express app definition
