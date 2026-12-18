@@ -56,27 +56,47 @@ describe("scripts/health-check.sh arguments", () => {
   }
 });
 
-describe("scripts/health-check.sh --remote-service without systemd", () => {
-  // Builds a PATH with only the tools the script needs besides systemctl, so
-  // the test behaves the same on hosts that do have systemd.
-  function pathWithoutSystemctl(): string {
-    const dir = mkdtempSync(join(tmpdir(), "health-check-path-"));
-    for (const tool of ["curl", "date", "mktemp", "rm", "grep", "sed", "head", "tr", "wc", "df", "awk"]) {
-      const found = spawnSync("bash", ["-c", `command -v ${tool}`], {
-        encoding: "utf8",
-        env: { PATH: "/usr/local/bin:/usr/bin:/bin" },
-      }).stdout.trim();
-      if (found) symlinkSync(found, join(dir, tool));
-    }
-    return dir;
+// Builds a PATH with only the tools the script needs, minus `missing` (which
+// may also be a tool that is not in the list, such as systemctl), so tests
+// behave the same on hosts that do have the missing tool installed.
+function pathWithout(missing: string): string {
+  const dir = mkdtempSync(join(tmpdir(), "health-check-path-"));
+  for (const tool of ["curl", "date", "mktemp", "rm", "grep", "sed", "head", "tr", "wc", "df", "awk"]) {
+    if (tool === missing) continue;
+    const found = spawnSync("bash", ["-c", `command -v ${tool}`], {
+      encoding: "utf8",
+      env: { PATH: "/usr/local/bin:/usr/bin:/bin" },
+    }).stdout.trim();
+    if (found) symlinkSync(found, join(dir, tool));
   }
+  return dir;
+}
 
-  test("reports that systemctl is missing instead of a blank service status", () => {
-    const path = pathWithoutSystemctl();
+// Resolved up front: the children's PATH below no longer contains bash.
+const BASH = spawnSync("bash", ["-c", "command -v bash"], { encoding: "utf8" }).stdout.trim();
+
+describe("scripts/health-check.sh without curl", () => {
+  test("reports that curl is missing instead of HTTP 000", () => {
+    const path = pathWithout("curl");
     try {
-      // Resolve bash up front: the child's PATH no longer contains it.
-      const bash = spawnSync("bash", ["-c", "command -v bash"], { encoding: "utf8" }).stdout.trim();
-      const result = spawnSync(bash, [SCRIPT, "--remote-service"], {
+      const result = spawnSync(BASH, [SCRIPT], {
+        encoding: "utf8",
+        env: { ...process.env, PATH: path, BASE_URL: "http://127.0.0.1:9" },
+      });
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /FAIL: curl not found; install curl to check http:\/\/127\.0\.0\.1:9\/health/);
+      assert.doesNotMatch(result.stderr, /command not found|HTTP 000/);
+    } finally {
+      rmSync(path, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("scripts/health-check.sh --remote-service without systemd", () => {
+  test("reports that systemctl is missing instead of a blank service status", () => {
+    const path = pathWithout("systemctl");
+    try {
+      const result = spawnSync(BASH, [SCRIPT, "--remote-service"], {
         encoding: "utf8",
         env: { ...process.env, PATH: path, BASE_URL: "http://127.0.0.1:9" },
       });

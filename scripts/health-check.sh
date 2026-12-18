@@ -98,12 +98,21 @@ RESPONSE_FILE=$(mktemp)
 trap 'rm -f "$RESPONSE_FILE"' EXIT
 
 log "Checking ${BASE_URL}/health ..."
-# On a connection failure curl already prints "000" for %{http_code} before
-# exiting non-zero, so only fall back to "000" when it printed nothing.
-HTTP_STATUS=$(curl -s -o "$RESPONSE_FILE" -w "%{http_code}" --max-time 10 "${BASE_URL}/health" || true)
-HTTP_STATUS="${HTTP_STATUS:-000}"
+# Without curl (e.g. a minimal container image) the request below printed
+# "command not found" and the check reported "HTTP 000", which reads like the
+# API is unreachable. Say what is actually missing instead.
+if ! command -v curl >/dev/null 2>&1; then
+  HTTP_STATUS=""
+else
+  # On a connection failure curl already prints "000" for %{http_code} before
+  # exiting non-zero, so only fall back to "000" when it printed nothing.
+  HTTP_STATUS=$(curl -s -o "$RESPONSE_FILE" -w "%{http_code}" --max-time 10 "${BASE_URL}/health" || true)
+  HTTP_STATUS="${HTTP_STATUS:-000}"
+fi
 
-if [[ "$HTTP_STATUS" != "200" ]]; then
+if [[ -z "$HTTP_STATUS" ]]; then
+  fail "curl not found; install curl to check ${BASE_URL}/health"
+elif [[ "$HTTP_STATUS" != "200" ]]; then
   # Quote the body when there is one: the API's or API Gateway's error text
   # (e.g. {"message":"Internal server error"}) says more about the failure
   # than the status code alone.
