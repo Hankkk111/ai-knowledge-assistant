@@ -180,10 +180,14 @@ export function isThrottlingError(err: unknown): boolean {
  * SQLSTATE codes Postgres uses when it cannot take a new connection right
  * now: 53300 (too_many_connections, "sorry, too many clients already") when
  * max_connections is reached, e.g. while several Lambda instances each open
- * their own pool, and 57P03 (cannot_connect_now) while the server is
- * starting up, shutting down or recovering. Both clear on their own.
+ * their own pool, 57P03 (cannot_connect_now) while the server is
+ * starting up, shutting down or recovering, and 57P01 (admin_shutdown,
+ * "terminating connection due to administrator command"), which a pooled
+ * connection gets when the server is restarted or fails over, e.g. during
+ * an RDS maintenance window. All of them clear on their own: the broken
+ * connection is dropped from the pool and the next request opens a new one.
  */
-const TEMPORARY_DATABASE_ERROR_CODES = new Set(["53300", "57P03"]);
+const TEMPORARY_DATABASE_ERROR_CODES = new Set(["53300", "57P01", "57P03"]);
 
 /**
  * True when Postgres refused the connection for a temporary reason (see

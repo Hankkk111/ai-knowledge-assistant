@@ -486,6 +486,15 @@ describe("isTemporaryDatabaseError", () => {
     );
   });
 
+  test("recognises a connection terminated by a server restart or failover (57P01)", () => {
+    assert.equal(
+      isTemporaryDatabaseError(
+        Object.assign(new Error("terminating connection due to administrator command"), { code: "57P01" })
+      ),
+      true
+    );
+  });
+
   test("does not treat other database or network failures as temporary", () => {
     // 42P01: undefined_table, e.g. schema.sql was never run.
     assert.equal(isTemporaryDatabaseError({ code: "42P01" }), false);

@@ -135,7 +135,7 @@ The `answer` is trimmed of surrounding blank lines. An answer the model cut off 
 | 404 | Unknown route (`route not found: <METHOD> <path>`, with a path longer than 200 characters cut short and ending in `…`) |
 | 405 | Known route called with the wrong method (e.g. `GET /chat`); the `Allow` header lists the supported ones |
 | 502 | Bedrock or Postgres failed while answering, including a Postgres connection or query timeout |
-| 503 | Bedrock throttled the request (rate or quota limit, including `ServiceQuotaExceededException`, which Bedrock sends as a 400), the model was not ready to serve requests yet (`ModelNotReadyException`), Bedrock was temporarily unavailable (`ServiceUnavailableException` or HTTP 503), or Postgres refused the connection for a temporary reason (too many connections, SQLSTATE 53300, or the server starting up or shutting down, 57P03); the `Retry-After` header says how many seconds to wait before retrying |
+| 503 | Bedrock throttled the request (rate or quota limit, including `ServiceQuotaExceededException`, which Bedrock sends as a 400), the model was not ready to serve requests yet (`ModelNotReadyException`), Bedrock was temporarily unavailable (`ServiceUnavailableException` or HTTP 503), or Postgres refused the connection for a temporary reason (too many connections, SQLSTATE 53300, the server starting up or shutting down, 57P03, or a connection closed by a server restart or failover, 57P01); the `Retry-After` header says how many seconds to wait before retrying |
 | 504 | The Bedrock model took too long to answer (`ModelTimeoutException`, or no response within the API's own limit); retrying usually works |
 
 ### GET /health
