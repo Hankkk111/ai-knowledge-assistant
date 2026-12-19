@@ -20,6 +20,7 @@ import {
   prepareChunkForContext,
   type ChatDependencies,
 } from "../../src/handlers/chat";
+import { REFUSAL_ANSWER } from "../../src/services/bedrock";
 import { BedrockTimeoutError } from "../../src/services/bedrockClient";
 import type { DocumentChunk } from "../../src/types";
 
@@ -77,6 +78,16 @@ function fakeDeps(overrides: Partial<ChatDependencies> = {}) {
 }
 
 describe("POST /chat handler", () => {
+  test("returns no sources when the model declined to answer", async () => {
+    const { deps } = fakeDeps({ generateAnswer: async () => REFUSAL_ANSWER });
+    const { res, captured } = mockResponse();
+
+    await createChatHandler(deps)(mockRequest({ query: "How long do refunds take?" }), res);
+
+    assert.equal(captured.statusCode, 200);
+    assert.deepEqual(captured.body, { answer: REFUSAL_ANSWER, sources: [] });
+  });
+
   test("returns the answer with source snippets", async () => {
     const { deps, calls } = fakeDeps();
     const { res, captured } = mockResponse();

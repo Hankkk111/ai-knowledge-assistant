@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import { embedText } from "../services/embedding";
 import { findRelevantChunks } from "../services/retrieval";
-import { generateAnswer } from "../services/bedrock";
+import { generateAnswer, REFUSAL_ANSWER } from "../services/bedrock";
 import type { ChatRequest, ChatResponse } from "../types";
 
 // Returned when retrieval finds nothing, so the model is never asked to answer
@@ -324,9 +324,11 @@ export function createChatHandler(
       const context = chunks.map((c) => prepareChunkForContext(c.content)).join(CHUNK_SEPARATOR);
       const answer = await deps.generateAnswer(trimmedQuery, context);
 
+      // A refusal is not built on the retrieved chunks, so listing them under
+      // it would present them as backing an answer that was never given.
       const response: ChatResponse = {
         answer,
-        sources: buildSources(chunks),
+        sources: answer === REFUSAL_ANSWER ? [] : buildSources(chunks),
       };
 
       res.json(response);
