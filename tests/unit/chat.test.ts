@@ -16,6 +16,7 @@ import {
   THROTTLED_RETRY_AFTER_SECONDS,
   SNIPPET_LENGTH,
   NO_CONTEXT_ANSWER,
+  POOL_EXHAUSTED_MESSAGE,
   prepareChunkForContext,
   type ChatDependencies,
 } from "../../src/handlers/chat";
@@ -396,6 +397,22 @@ describe("POST /chat handler", () => {
     assert.equal(calls.generateAnswer.length, 0);
   });
 
+  test("returns 503 with Retry-After when the connection pool has no free connection", async (t) => {
+    t.mock.method(console, "error", () => {});
+    const { deps, calls } = fakeDeps({
+      findRelevantChunks: async () => {
+        throw new Error(POOL_EXHAUSTED_MESSAGE);
+      },
+    });
+    const { res, captured } = mockResponse();
+
+    await createChatHandler(deps)(mockRequest({ query: "anything" }), res);
+
+    assert.equal(captured.statusCode, 503);
+    assert.equal(captured.headers["retry-after"], String(THROTTLED_RETRY_AFTER_SECONDS));
+    assert.equal(calls.generateAnswer.length, 0);
+  });
+
   test("returns 504 when the Bedrock model times out", async (t) => {
     t.mock.method(console, "error", () => {});
     const timedOut = Object.assign(new Error("Model has timed out"), {
@@ -493,6 +510,19 @@ describe("isTemporaryDatabaseError", () => {
       ),
       true
     );
+  });
+
+  test("recognises a full connection pool that had no free connection in time", () => {
+    assert.equal(isTemporaryDatabaseError(new Error(POOL_EXHAUSTED_MESSAGE)), true);
+    assert.equal(isTemporaryDatabaseError(new Error("timeout exceeded when trying to connect")), true);
+  });
+
+  test("does not treat an unreachable database as a full pool", () => {
+    assert.equal(
+      isTemporaryDatabaseError(new Error("Connection terminated due to connection timeout")),
+      false
+    );
+    assert.equal(isTemporaryDatabaseError({ message: "timeout exceeded" }), false);
   });
 
   test("does not treat other database or network failures as temporary", () => {

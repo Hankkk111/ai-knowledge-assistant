@@ -190,14 +190,29 @@ export function isThrottlingError(err: unknown): boolean {
 const TEMPORARY_DATABASE_ERROR_CODES = new Set(["53300", "57P01", "57P03"]);
 
 /**
+ * Message pg-pool rejects with when every pooled connection stayed busy for
+ * the whole connectionTimeoutMillis (DB_CONNECTION_TIMEOUT_MS in
+ * src/db/client.ts) and no free one became available. The database itself
+ * is reachable, the pool is just full, e.g. during a burst of questions, so
+ * a retry a few seconds later usually gets a connection. pg-pool gives this
+ * error no code, so it is matched by its exact message. A database that
+ * cannot be reached at all fails differently ("Connection terminated due to
+ * connection timeout", or ECONNREFUSED) and is not matched.
+ */
+export const POOL_EXHAUSTED_MESSAGE = "timeout exceeded when trying to connect";
+
+/**
  * True when Postgres refused the connection for a temporary reason (see
- * TEMPORARY_DATABASE_ERROR_CODES). pg exposes the SQLSTATE as `code`. Like
- * Bedrock throttling, that is worth retrying in a few seconds, so it is
- * reported as 503 with Retry-After instead of the generic 502.
+ * TEMPORARY_DATABASE_ERROR_CODES), or the connection pool had no free
+ * connection in time (see POOL_EXHAUSTED_MESSAGE). pg exposes the SQLSTATE
+ * as `code`. Like Bedrock throttling, that is worth retrying in a few
+ * seconds, so it is reported as 503 with Retry-After instead of the generic
+ * 502.
  */
 export function isTemporaryDatabaseError(err: unknown): boolean {
   if (typeof err !== "object" || err === null) return false;
-  const { code } = err as { code?: unknown };
+  const { code, message } = err as { code?: unknown; message?: unknown };
+  if (message === POOL_EXHAUSTED_MESSAGE) return true;
   return typeof code === "string" && TEMPORARY_DATABASE_ERROR_CODES.has(code);
 }
 
