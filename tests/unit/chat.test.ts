@@ -7,6 +7,7 @@ import {
   buildSnippet,
   buildSources,
   CHUNK_SEPARATOR,
+  CONNECTION_DROPPED_MESSAGE,
   createChatHandler,
   DB_QUERY_TIMEOUT_MESSAGE,
   dedupeChunks,
@@ -426,6 +427,22 @@ describe("POST /chat handler", () => {
     assert.equal(calls.generateAnswer.length, 0);
   });
 
+  test("returns 503 with Retry-After when Postgres drops the connection mid-query", async (t) => {
+    t.mock.method(console, "error", () => {});
+    const { deps, calls } = fakeDeps({
+      findRelevantChunks: async () => {
+        throw new Error(CONNECTION_DROPPED_MESSAGE);
+      },
+    });
+    const { res, captured } = mockResponse();
+
+    await createChatHandler(deps)(mockRequest({ query: "anything" }), res);
+
+    assert.equal(captured.statusCode, 503);
+    assert.equal(captured.headers["retry-after"], String(THROTTLED_RETRY_AFTER_SECONDS));
+    assert.equal(calls.generateAnswer.length, 0);
+  });
+
   test("returns 504 when the Bedrock model times out", async (t) => {
     t.mock.method(console, "error", () => {});
     const timedOut = Object.assign(new Error("Model has timed out"), {
@@ -561,6 +578,15 @@ describe("isTemporaryDatabaseError", () => {
   test("recognises a full connection pool that had no free connection in time", () => {
     assert.equal(isTemporaryDatabaseError(new Error(POOL_EXHAUSTED_MESSAGE)), true);
     assert.equal(isTemporaryDatabaseError(new Error("timeout exceeded when trying to connect")), true);
+  });
+
+  test("recognises a connection the server dropped mid-query without a SQLSTATE", () => {
+    assert.equal(isTemporaryDatabaseError(new Error(CONNECTION_DROPPED_MESSAGE)), true);
+    assert.equal(isTemporaryDatabaseError(new Error("Connection terminated unexpectedly")), true);
+  });
+
+  test("does not treat our own shutdown as a dropped connection", () => {
+    assert.equal(isTemporaryDatabaseError(new Error("Connection terminated")), false);
   });
 
   test("does not treat an unreachable database as a full pool", () => {

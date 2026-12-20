@@ -202,9 +202,23 @@ const TEMPORARY_DATABASE_ERROR_CODES = new Set(["53300", "57P01", "57P03"]);
 export const POOL_EXHAUSTED_MESSAGE = "timeout exceeded when trying to connect";
 
 /**
+ * Message pg rejects a query with when the server closes the connection
+ * while the query is running, without a SQLSTATE: e.g. an RDS failover or a
+ * network appliance dropping the TCP connection, where the server gets no
+ * chance to send 57P01 first. pg removes the broken client from the pool, so
+ * the next request opens a new connection and usually succeeds. pg gives this
+ * error no code, so it is matched by its exact message. "Connection
+ * terminated" without "unexpectedly" (our own pool.end() during shutdown) and
+ * "Connection terminated due to connection timeout" (a database that cannot
+ * be reached) are not matched.
+ */
+export const CONNECTION_DROPPED_MESSAGE = "Connection terminated unexpectedly";
+
+/**
  * True when Postgres refused the connection for a temporary reason (see
- * TEMPORARY_DATABASE_ERROR_CODES), or the connection pool had no free
- * connection in time (see POOL_EXHAUSTED_MESSAGE). pg exposes the SQLSTATE
+ * TEMPORARY_DATABASE_ERROR_CODES), the connection pool had no free
+ * connection in time (see POOL_EXHAUSTED_MESSAGE), or the connection was
+ * dropped mid-query (see CONNECTION_DROPPED_MESSAGE). pg exposes the SQLSTATE
  * as `code`. Like Bedrock throttling, that is worth retrying in a few
  * seconds, so it is reported as 503 with Retry-After instead of the generic
  * 502.
@@ -212,7 +226,7 @@ export const POOL_EXHAUSTED_MESSAGE = "timeout exceeded when trying to connect";
 export function isTemporaryDatabaseError(err: unknown): boolean {
   if (typeof err !== "object" || err === null) return false;
   const { code, message } = err as { code?: unknown; message?: unknown };
-  if (message === POOL_EXHAUSTED_MESSAGE) return true;
+  if (message === POOL_EXHAUSTED_MESSAGE || message === CONNECTION_DROPPED_MESSAGE) return true;
   return typeof code === "string" && TEMPORARY_DATABASE_ERROR_CODES.has(code);
 }
 
