@@ -232,6 +232,26 @@ export function isModelTimeoutError(err: unknown): boolean {
   );
 }
 
+/**
+ * Message pg rejects a query with when it gets no result within
+ * query_timeout (DB_QUERY_TIMEOUT_MS in src/db/client.ts), e.g. while the
+ * database is overloaded or a lock holds up the similarity search. pg gives
+ * this error no code, so it is matched by its exact message.
+ */
+export const DB_QUERY_TIMEOUT_MESSAGE = "Query read timeout";
+
+/**
+ * True when a Postgres query was abandoned after DB_QUERY_TIMEOUT_MS (see
+ * DB_QUERY_TIMEOUT_MESSAGE). Like a Bedrock model timeout, the services were
+ * reached but took too long, so it is reported as 504 rather than the
+ * generic 502, and the frontend tells the user the knowledge base took too
+ * long instead of that it couldn't answer.
+ */
+export function isDatabaseTimeoutError(err: unknown): boolean {
+  if (typeof err !== "object" || err === null) return false;
+  return (err as { message?: unknown }).message === DB_QUERY_TIMEOUT_MESSAGE;
+}
+
 // External services the chat pipeline depends on. Injectable so the handler
 // can be unit-tested without calling Bedrock or Postgres.
 export interface ChatDependencies {
@@ -341,7 +361,7 @@ export function createChatHandler(
           .json({ error: "The assistant is busy right now. Please try again in a few seconds." });
         return;
       }
-      if (isModelTimeoutError(err)) {
+      if (isModelTimeoutError(err) || isDatabaseTimeoutError(err)) {
         res
           .status(504)
           .json({ error: "The assistant took too long to answer. Please try again." });

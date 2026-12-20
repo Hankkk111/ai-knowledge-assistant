@@ -8,7 +8,9 @@ import {
   buildSources,
   CHUNK_SEPARATOR,
   createChatHandler,
+  DB_QUERY_TIMEOUT_MESSAGE,
   dedupeChunks,
+  isDatabaseTimeoutError,
   isModelTimeoutError,
   isTemporaryDatabaseError,
   isThrottlingError,
@@ -444,6 +446,39 @@ describe("POST /chat handler", () => {
       error: "The assistant took too long to answer. Please try again.",
     });
     assert.equal(captured.headers["retry-after"], undefined);
+  });
+  test("returns 504 when the Postgres query times out", async (t) => {
+    t.mock.method(console, "error", () => {});
+    const { deps, calls } = fakeDeps({
+      findRelevantChunks: async () => {
+        throw new Error(DB_QUERY_TIMEOUT_MESSAGE);
+      },
+    });
+    const { res, captured } = mockResponse();
+
+    await createChatHandler(deps)(mockRequest({ query: "anything" }), res);
+
+    assert.equal(captured.statusCode, 504);
+    assert.deepEqual(captured.body, {
+      error: "The assistant took too long to answer. Please try again.",
+    });
+    assert.equal(captured.headers["retry-after"], undefined);
+    assert.equal(calls.generateAnswer.length, 0);
+  });
+});
+
+describe("isDatabaseTimeoutError", () => {
+  test("recognises a Postgres query that ran past query_timeout", () => {
+    assert.equal(isDatabaseTimeoutError(new Error(DB_QUERY_TIMEOUT_MESSAGE)), true);
+    assert.equal(isDatabaseTimeoutError(new Error("Query read timeout")), true);
+  });
+
+  test("does not treat other failures as a query timeout", () => {
+    assert.equal(isDatabaseTimeoutError(new Error("Connection terminated due to connection timeout")), false);
+    assert.equal(isDatabaseTimeoutError(new Error(POOL_EXHAUSTED_MESSAGE)), false);
+    assert.equal(isDatabaseTimeoutError({ name: "ModelTimeoutException" }), false);
+    assert.equal(isDatabaseTimeoutError(null), false);
+    assert.equal(isDatabaseTimeoutError("Query read timeout"), false);
   });
 });
 
