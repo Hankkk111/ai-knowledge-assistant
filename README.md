@@ -73,7 +73,7 @@ By default /chat always uses the 5 nearest chunks, even when none of them is abo
 
 The deployed frontend is served from a different origin than the API, so browsers preflight every /chat call with an OPTIONS request. The API answers preflights itself (204 with `Access-Control-Allow-Methods: GET, HEAD, POST`, `Access-Control-Allow-Headers: Content-Type`, cached for 10 minutes) and adds `Access-Control-Allow-Origin` to every response, errors included, and exposes `Retry-After`. By default any origin is allowed, since the API is public and uses no cookies or credentials. To restrict it, set CORS_ALLOWED_ORIGINS to a comma-separated list of exact origins (e.g. `https://d111111abcdef8.cloudfront.net,http://localhost:5173`, trailing slashes, letter case, default ports such as `:443` and any path are ignored, since a browser's Origin header has none of them); other origins then get no allow-origin header and the browser blocks their requests. A `*` entry anywhere in the list allows any origin; wildcards inside an entry (`https://*.example.com`) are not supported. An entry written without its scheme (e.g. `app.example.com` or `localhost:5173`) can never match a browser's Origin header, so it is reported with a warning in the log at startup.
 
-Postgres connections time out after 5 seconds and individual queries after 10 seconds (DB_CONNECTION_TIMEOUT_MS and DB_QUERY_TIMEOUT_MS in src/db/client.ts), so an unreachable database makes /chat return a 502 well within the 30-second Lambda timeout instead of hanging until API Gateway gives up.
+Postgres connections time out after 5 seconds and individual queries after 10 seconds (DB_CONNECTION_TIMEOUT_MS and DB_QUERY_TIMEOUT_MS in src/db/client.ts), so an unreachable database makes /chat return a 502, and a query that runs past its 10 seconds a 504, well within the 30-second Lambda timeout instead of hanging until API Gateway gives up.
 
 Bedrock calls are limited too, SDK retries included: 5 seconds for the embedding and 22 seconds for the answer (EMBEDDING_TIMEOUT_MS and ANSWER_TIMEOUT_MS in src/services/bedrockClient.ts). A call that takes longer is aborted and /chat returns a 504.
 
@@ -134,9 +134,9 @@ The `answer` is trimmed of surrounding blank lines. An answer the model cut off 
 | 415 | Non-empty body sent without a `Content-Type: application/json` header (a request with no body at all gets the 400 `query is required` instead), or with a charset that is not a UTF encoding (`unsupported charset "LATIN1"` for `application/json; charset=latin1`) |
 | 404 | Unknown route (`route not found: <METHOD> <path>`, with a path longer than 200 characters cut short and ending in `…`) |
 | 405 | Known route called with the wrong method (e.g. `GET /chat`); the `Allow` header lists the supported ones |
-| 502 | Bedrock or Postgres failed while answering, including a Postgres query timeout or a database that could not be reached within the connection timeout |
+| 502 | Bedrock or Postgres failed while answering, including a database that could not be reached within the connection timeout |
 | 503 | Bedrock throttled the request (rate or quota limit, including `ServiceQuotaExceededException`, which Bedrock sends as a 400), the model was not ready to serve requests yet (`ModelNotReadyException`), Bedrock was temporarily unavailable (`ServiceUnavailableException` or HTTP 503), or Postgres refused the connection for a temporary reason (too many connections, SQLSTATE 53300, the server starting up or shutting down, 57P03, or a connection closed by a server restart or failover, 57P01), or every connection in the API's Postgres pool stayed busy for the whole 5-second connection timeout; the `Retry-After` header says how many seconds to wait before retrying |
-| 504 | The Bedrock model took too long to answer (`ModelTimeoutException`, or no response within the API's own limit); retrying usually works |
+| 504 | The Bedrock model took too long to answer (`ModelTimeoutException`, or no response within the API's own limit), or a Postgres query got no result within the 10-second query timeout; retrying usually works |
 
 ### GET /health
 
