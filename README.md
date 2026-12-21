@@ -160,10 +160,34 @@ A 200 response without a non-blank `answer` string is treated as an error too, a
 
 ## Infrastructure deployment
 
+Terraform reads two files from infra/ that are not in the repository, and `terraform plan` fails without them:
+
+- infra/lambda.zip, the API bundle. The Lambda handler is `lambda.handler`, so lambda.js must be at the root of the zip, next to node_modules:
+
+      npm ci && npm run build
+      rm -rf dist-package infra/lambda.zip
+      cp -r dist dist-package
+      cp package.json package-lock.json dist-package/
+      (cd dist-package && npm ci --omit=dev && zip -qr ../infra/lambda.zip .)
+
+- infra/ec2-key.pub, the public key for the EC2 instance: `ssh-keygen -t ed25519 -f infra/ec2-key`
+
+The Lambda's database settings are the db_host, db_port, db_name, db_user and db_password variables (infra/variables.tf). Their defaults are the local Docker values, which a Lambda cannot reach, so set them in an infra/terraform.tfvars file (ignored by git). Then:
+
     cd infra
     terraform init
     terraform plan
     terraform apply
+
+### EC2 host
+
+The playbook in infra/ansible sets up the EC2 instance: Node.js, the firewall, log rotation and the `ai-knowledge-assistant` systemd service. It needs Ansible with the community.general collection (for the `npm` and `ufw` modules), and the instance's address (`terraform output ec2_public_ip`) in infra/ansible/inventory.ini. Run it from its own directory, where ansible.cfg and the relative path to infra/ec2-key apply:
+
+    ansible-galaxy collection install community.general
+    cd infra/ansible
+    ansible-playbook -i inventory.ini site.yml
+
+It builds the main branch it clones from GitHub, not your working copy, so push changes first. Running it again deploys the latest main and restarts the service. It ends with the health check below, retried for a few seconds while the service starts.
 
 ## Health check script
 
