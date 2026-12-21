@@ -84,10 +84,16 @@
   become: yes
   become_user: deployer
 
+# The service was restarted just above and systemd reports it as started before
+# Node is listening on the port, so the first attempt can be refused. Retry for
+# a few seconds instead of failing a deployment that is only starting up.
 - name: Run health check after deployment (with systemd + disk checks)
   shell: /home/deployer/health-check.sh --remote-service
   become: yes
   register: health_check_result
+  until: health_check_result is succeeded
+  retries: 5
+  delay: 3
   changed_when: false
 
 - name: Show health check output
