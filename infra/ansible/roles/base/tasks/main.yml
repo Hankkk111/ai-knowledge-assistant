@@ -39,6 +39,10 @@
     state: enabled
   become: yes
 
+# copytruncate: systemd opens the log files once (StandardOutput=append:) and
+# the service keeps writing to them. Without it, logrotate renames the file
+# and the app goes on logging to the renamed copy, which is then compressed
+# and deleted, so app.log stays missing until the service is restarted.
 - name: Set up daily log rotation for app logs
   copy:
     dest: /etc/logrotate.d/ai-knowledge-assistant
@@ -49,6 +53,7 @@
         compress
         missingok
         notifempty
+        copytruncate
       }
   become: yes
 
