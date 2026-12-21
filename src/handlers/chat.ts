@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { embedText } from "../services/embedding";
 import { findRelevantChunks } from "../services/retrieval";
 import { generateAnswer, REFUSAL_ANSWER } from "../services/bedrock";
+import { ANSWER_TIMEOUT_MS } from "../services/bedrockClient";
 import type { ChatRequest, ChatResponse } from "../types";
 
 // Returned when retrieval finds nothing, so the model is never asked to answer
@@ -266,6 +267,24 @@ export function isDatabaseTimeoutError(err: unknown): boolean {
   return (err as { message?: unknown }).message === DB_QUERY_TIMEOUT_MESSAGE;
 }
 
+/**
+ * Time /chat may spend on one question, just under the 30-second Lambda
+ * timeout (infra/lambda.tf) so there is time left to send the response.
+ */
+export const CHAT_TIME_BUDGET_MS = 28_000;
+
+/**
+ * How long the answer may take, given how long the embedding and the database
+ * search already took. The limits of the separate steps add up to 42 seconds
+ * (5 for the embedding, 5 + 10 for the database, 22 for the answer), so after
+ * a slow search the full ANSWER_TIMEOUT_MS would run past the Lambda timeout
+ * and API Gateway would reply with its own generic error instead of our 504.
+ * Never negative, even if the clock was adjusted during the request.
+ */
+export function answerTimeoutMs(elapsedMs: number): number {
+  return Math.min(ANSWER_TIMEOUT_MS, Math.max(0, CHAT_TIME_BUDGET_MS - elapsedMs));
+}
+
 // External services the chat pipeline depends on. Injectable so the handler
 // can be unit-tested without calling Bedrock or Postgres.
 export interface ChatDependencies {
@@ -337,6 +356,7 @@ export function createChatHandler(
     // Express 4 does not catch rejected promises from async handlers, so a
     // failure in Bedrock or Postgres would otherwise leave the request hanging
     // until the Lambda times out. Catch it here and return a clear error.
+    const startedAt = Date.now();
     try {
       const queryEmbedding = await deps.embedText(trimmedQuery);
       // A chunk whose content is empty, only whitespace or only invisible
@@ -356,7 +376,11 @@ export function createChatHandler(
       }
 
       const context = chunks.map((c) => prepareChunkForContext(c.content)).join(CHUNK_SEPARATOR);
-      const answer = await deps.generateAnswer(trimmedQuery, context);
+      const answer = await deps.generateAnswer(
+        trimmedQuery,
+        context,
+        answerTimeoutMs(Date.now() - startedAt)
+      );
 
       // A refusal is not built on the retrieved chunks, so listing them under
       // it would present them as backing an answer that was never given.

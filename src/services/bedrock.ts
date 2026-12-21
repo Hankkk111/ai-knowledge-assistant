@@ -143,14 +143,18 @@ export function buildAnswerRequest(query: string, context: string): string {
   });
 }
 
-export async function generateAnswer(query: string, context: string): Promise<string> {
+export async function generateAnswer(
+  query: string,
+  context: string,
+  timeoutMs: number = ANSWER_TIMEOUT_MS
+): Promise<string> {
   const command = new InvokeModelCommand({
     modelId: ANSWER_MODEL_ID,
     contentType: "application/json",
     body: buildAnswerRequest(query, context),
   });
 
-  const response = await invokeModel(command, ANSWER_TIMEOUT_MS);
+  const response = await invokeModel(command, timeoutMs);
   const body = decodeJsonBody(response.body, ANSWER_MODEL_ID);
   return parseAnswerResponse(body);
 }

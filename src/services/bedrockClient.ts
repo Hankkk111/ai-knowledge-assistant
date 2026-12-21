@@ -49,7 +49,9 @@ export const bedrockClient = new BedrockRuntimeClient({ region: resolveBedrockRe
  * The SDK has no request timeout by default, so a stalled call would hang
  * /chat until the 30-second Lambda timeout (infra/lambda.tf) and API Gateway
  * would reply with its own generic error instead of the handler's JSON 504.
- * Together they stay below 30 seconds.
+ * Together they stay below 30 seconds. The database search in between can take
+ * up to 15 seconds more, so /chat shortens the answer's limit when the earlier
+ * steps were slow (see answerTimeoutMs in src/handlers/chat.ts).
  */
 export const EMBEDDING_TIMEOUT_MS = 5_000;
 export const ANSWER_TIMEOUT_MS = 22_000;

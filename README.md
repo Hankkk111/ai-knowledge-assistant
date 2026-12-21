@@ -75,7 +75,7 @@ The deployed frontend is served from a different origin than the API, so browser
 
 Postgres connections time out after 5 seconds and individual queries after 10 seconds (DB_CONNECTION_TIMEOUT_MS and DB_QUERY_TIMEOUT_MS in src/db/client.ts), so an unreachable database makes /chat return a 502, and a query that runs past its 10 seconds a 504, well within the 30-second Lambda timeout instead of hanging until API Gateway gives up.
 
-Bedrock calls are limited too, SDK retries included: 5 seconds for the embedding and 22 seconds for the answer (EMBEDDING_TIMEOUT_MS and ANSWER_TIMEOUT_MS in src/services/bedrockClient.ts). A call that takes longer is aborted and /chat returns a 504.
+Bedrock calls are limited too, SDK retries included: 5 seconds for the embedding and 22 seconds for the answer (EMBEDDING_TIMEOUT_MS and ANSWER_TIMEOUT_MS in src/services/bedrockClient.ts). A call that takes longer is aborted and /chat returns a 504. When the embedding and the database search were slow, the answer gets less than 22 seconds, so that the whole request stays within 28 seconds (CHAT_TIME_BUDGET_MS in src/handlers/chat.ts) and the 504 is sent before the 30-second Lambda timeout.
 
 Stopping the dev server with Ctrl+C (SIGINT) or SIGTERM stops accepting new connections, lets in-flight requests finish and closes the Postgres pool before exiting with code 0. If that takes longer than 10 seconds (SHUTDOWN_TIMEOUT_MS in src/shutdown.ts), for example because a request is stuck on a stalled Bedrock call, the process logs a message and exits with code 1 instead of hanging. If the server or the pool fails to close, the other is still closed and the process exits with code 1. A second Ctrl+C while shutting down is ignored.
 
@@ -88,6 +88,7 @@ Some of these tests also keep values that live in separate files in step, so cha
 - the `embedding vector(N)` column in src/db/schema.sql must equal EMBEDDING_DIMENSIONS in src/services/embedding.ts
 - MAX_QUERY_LENGTH in frontend/src/api.ts must equal the API's in src/handlers/chat.ts
 - EMBEDDING_TIMEOUT_MS + ANSWER_TIMEOUT_MS (src/services/bedrockClient.ts) must be under the Lambda `timeout` in infra/lambda.tf, and the frontend's REQUEST_TIMEOUT_MS must be longer than it
+- CHAT_TIME_BUDGET_MS (src/handlers/chat.ts) must be under that Lambda `timeout` too, and leave time for an answer after the slowest possible embedding and database search
 - infra/ansible/roles/app/files/health-check.sh must be identical to scripts/health-check.sh
 
 Type-check the backend and its unit tests (tsx runs the tests without type-checking them):
