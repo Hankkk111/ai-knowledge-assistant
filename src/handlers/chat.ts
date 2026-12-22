@@ -285,6 +285,17 @@ export function answerTimeoutMs(elapsedMs: number): number {
   return Math.min(ANSWER_TIMEOUT_MS, Math.max(0, CHAT_TIME_BUDGET_MS - elapsedMs));
 }
 
+/**
+ * Shortest time worth giving the answer. A Claude answer takes well over a
+ * second to come back, so with less time left the InvokeModel call could only
+ * be aborted, after Bedrock may already have started (and billed) the
+ * generation. /chat answers 504 straight away instead.
+ */
+export const MIN_ANSWER_TIMEOUT_MS = 1_000;
+
+// Sent with every 504, whether Bedrock, Postgres or the time budget ran out.
+export const TIMEOUT_ERROR_MESSAGE = "The assistant took too long to answer. Please try again.";
+
 // External services the chat pipeline depends on. Injectable so the handler
 // can be unit-tested without calling Bedrock or Postgres.
 export interface ChatDependencies {
@@ -375,12 +386,17 @@ export function createChatHandler(
         return;
       }
 
+      // When the embedding and the search used up nearly all of the time
+      // budget, don't start an answer that would only be cut off.
+      const timeoutMs = answerTimeoutMs(Date.now() - startedAt);
+      if (timeoutMs < MIN_ANSWER_TIMEOUT_MS) {
+        console.error(`Chat request ran out of time before the answer (${timeoutMs} ms left)`);
+        res.status(504).json({ error: TIMEOUT_ERROR_MESSAGE });
+        return;
+      }
+
       const context = chunks.map((c) => prepareChunkForContext(c.content)).join(CHUNK_SEPARATOR);
-      const answer = await deps.generateAnswer(
-        trimmedQuery,
-        context,
-        answerTimeoutMs(Date.now() - startedAt)
-      );
+      const answer = await deps.generateAnswer(trimmedQuery, context, timeoutMs);
 
       // A refusal is not built on the retrieved chunks, so listing them under
       // it would present them as backing an answer that was never given.
@@ -400,9 +416,7 @@ export function createChatHandler(
         return;
       }
       if (isModelTimeoutError(err) || isDatabaseTimeoutError(err)) {
-        res
-          .status(504)
-          .json({ error: "The assistant took too long to answer. Please try again." });
+        res.status(504).json({ error: TIMEOUT_ERROR_MESSAGE });
         return;
       }
       res

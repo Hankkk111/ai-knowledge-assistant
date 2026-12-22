@@ -2,7 +2,13 @@ import { afterEach, describe, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Request, Response } from "express";
 import { DB_CONNECTION_TIMEOUT_MS, DB_QUERY_TIMEOUT_MS } from "../../src/db/client";
-import { answerTimeoutMs, CHAT_TIME_BUDGET_MS, createChatHandler } from "../../src/handlers/chat";
+import {
+  answerTimeoutMs,
+  CHAT_TIME_BUDGET_MS,
+  createChatHandler,
+  MIN_ANSWER_TIMEOUT_MS,
+  TIMEOUT_ERROR_MESSAGE,
+} from "../../src/handlers/chat";
 import { generateAnswer } from "../../src/services/bedrock";
 import {
   ANSWER_TIMEOUT_MS,
@@ -65,6 +71,46 @@ describe("chat time budget", () => {
   test("leaves time for an answer after the slowest possible earlier steps", () => {
     const slowest = EMBEDDING_TIMEOUT_MS + DB_CONNECTION_TIMEOUT_MS + DB_QUERY_TIMEOUT_MS;
     assert.ok(answerTimeoutMs(slowest) >= 5_000);
+  });
+
+  test("answers 504 without calling the model when the budget is used up", async () => {
+    mock.timers.enable({ apis: ["Date"] });
+    mock.method(console, "error", () => undefined);
+    let answerCalls = 0;
+    const handler = createChatHandler({
+      embedText: async () => [0.1],
+      findRelevantChunks: async () => {
+        mock.timers.tick(CHAT_TIME_BUDGET_MS - MIN_ANSWER_TIMEOUT_MS + 1);
+        return [{ id: "1", documentId: "a", content: "Refunds.", embedding: [], metadata: {} }];
+      },
+      generateAnswer: async () => {
+        answerCalls++;
+        return "Yes.";
+      },
+    });
+    let status: number | undefined;
+    let body: unknown;
+    const res = {
+      status(code: number) {
+        status = code;
+        return this;
+      },
+      json(payload: unknown) {
+        body = payload;
+        return this;
+      },
+    };
+    await handler({ body: { query: "refunds?" } } as Request, res as unknown as Response);
+    assert.equal(answerCalls, 0);
+    assert.equal(status, 504);
+    assert.deepEqual(body, { error: TIMEOUT_ERROR_MESSAGE });
+  });
+
+  test("still calls the model with exactly MIN_ANSWER_TIMEOUT_MS left", async () => {
+    assert.equal(
+      await answerTimeoutAfter(0, CHAT_TIME_BUDGET_MS - MIN_ANSWER_TIMEOUT_MS),
+      MIN_ANSWER_TIMEOUT_MS
+    );
   });
 
   test("generateAnswer gives up after the timeout it is given", async () => {
