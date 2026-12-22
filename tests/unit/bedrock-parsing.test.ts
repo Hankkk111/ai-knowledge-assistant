@@ -121,6 +121,21 @@ describe("parseAnswerResponse", () => {
     assert.equal(parseAnswerResponse(body), "The policy covers three cases: first,…");
   });
 
+  test("marks an answer cut off by the context window with an ellipsis", () => {
+    const body = {
+      content: [{ type: "text", text: "Refunds are processed within" }],
+      stop_reason: "model_context_window_exceeded",
+    };
+    assert.equal(parseAnswerResponse(body), "Refunds are processed within…");
+  });
+
+  test("leaves a finished answer without an ellipsis", () => {
+    for (const stop_reason of ["end_turn", "stop_sequence", undefined]) {
+      const body = { content: [{ type: "text", text: "Refunds take 5 days." }], stop_reason };
+      assert.equal(parseAnswerResponse(body), "Refunds take 5 days.");
+    }
+  });
+
   test("does not double an ellipsis the cut-off answer already ends with", () => {
     for (const text of ["Steps: unpack, wait…", "Steps: unpack, wait...", "Steps: unpack, wait… \n"]) {
       const body = { content: [{ type: "text", text }], stop_reason: "max_tokens" };

@@ -1,6 +1,14 @@
 import { InvokeModelCommand } from "@aws-sdk/client-bedrock-runtime";
 import { ANSWER_TIMEOUT_MS, decodeJsonBody, invokeModel } from "./bedrockClient";
 
+/**
+ * Stop reasons that mean the model was interrupted rather than finished:
+ * "max_tokens" when it reached ANSWER_MAX_TOKENS, and
+ * "model_context_window_exceeded", which newer Claude models return instead
+ * when the context window runs out first.
+ */
+const CUT_OFF_STOP_REASONS = new Set<unknown>(["max_tokens", "model_context_window_exceeded"]);
+
 /** Returned when the model stops with stop_reason "refusal". */
 export const REFUSAL_ANSWER = "The assistant declined to answer that question.";
 
@@ -11,8 +19,8 @@ export const REFUSAL_ANSWER = "The assistant declined to answer that question.";
  * `content[0].text`. Leading and trailing whitespace is removed: the model
  * sometimes opens with a blank line, and the frontend keeps line breaks
  * (whitespace-pre-line), so it would show up as an empty line above the
- * answer. An answer cut off by the token limit ends with "…", and a refusal
- * is replaced with REFUSAL_ANSWER.
+ * answer. An answer cut off by the token limit or the context window ends
+ * with "…", and a refusal is replaced with REFUSAL_ANSWER.
  */
 export function parseAnswerResponse(body: unknown): string {
   const content = (body as { content?: unknown } | null)?.content;
@@ -48,11 +56,13 @@ export function parseAnswerResponse(body: unknown): string {
     throw new Error("Bedrock response did not contain any generated text");
   }
 
-  // The model stopped because it hit ANSWER_MAX_TOKENS, so the text ends
-  // mid-sentence. Mark it with an ellipsis so the cut-off doesn't read as a
-  // complete answer. If the cut happens to land right after an ellipsis the
-  // model wrote itself ("…" or "..."), don't add a second one ("……").
-  if ((body as { stop_reason?: unknown }).stop_reason === "max_tokens") {
+  // The model stopped because it hit ANSWER_MAX_TOKENS, or (newer Claude
+  // models selected with ANSWER_MODEL_ID) because the prompt and answer
+  // filled its context window, so the text ends mid-sentence. Mark it with an
+  // ellipsis so the cut-off doesn't read as a complete answer. If the cut
+  // happens to land right after an ellipsis the model wrote itself ("…" or
+  // "..."), don't add a second one ("……").
+  if (CUT_OFF_STOP_REASONS.has((body as { stop_reason?: unknown }).stop_reason)) {
     return /(…|\.\.\.)$/.test(text) ? text : `${text}…`;
   }
 
