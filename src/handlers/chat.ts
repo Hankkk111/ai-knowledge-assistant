@@ -256,15 +256,26 @@ export function isModelTimeoutError(err: unknown): boolean {
 export const DB_QUERY_TIMEOUT_MESSAGE = "Query read timeout";
 
 /**
- * True when a Postgres query was abandoned after DB_QUERY_TIMEOUT_MS (see
- * DB_QUERY_TIMEOUT_MESSAGE). Like a Bedrock model timeout, the services were
- * reached but took too long, so it is reported as 504 rather than the
- * generic 502, and the frontend tells the user the knowledge base took too
- * long instead of that it couldn't answer.
+ * SQLSTATE 57014 (query_canceled). Postgres cancels a query with it, as
+ * "canceling statement due to statement timeout", when the query runs past
+ * the server's statement_timeout, e.g. one set in an RDS parameter group or
+ * with ALTER ROLE. That can be shorter than DB_QUERY_TIMEOUT_MS, so the
+ * search fails with this code before pg's own query_timeout fires.
+ */
+export const QUERY_CANCELED_CODE = "57014";
+
+/**
+ * True when a Postgres query was abandoned for taking too long: pg gave up
+ * after DB_QUERY_TIMEOUT_MS (see DB_QUERY_TIMEOUT_MESSAGE), or the server
+ * cancelled it at its statement_timeout (see QUERY_CANCELED_CODE). Like a
+ * Bedrock model timeout, the services were reached but took too long, so it
+ * is reported as 504 rather than the generic 502, and the frontend tells the
+ * user the knowledge base took too long instead of that it couldn't answer.
  */
 export function isDatabaseTimeoutError(err: unknown): boolean {
   if (typeof err !== "object" || err === null) return false;
-  return (err as { message?: unknown }).message === DB_QUERY_TIMEOUT_MESSAGE;
+  const { code, message } = err as { code?: unknown; message?: unknown };
+  return message === DB_QUERY_TIMEOUT_MESSAGE || code === QUERY_CANCELED_CODE;
 }
 
 /**

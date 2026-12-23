@@ -21,6 +21,7 @@ import {
   NO_CONTEXT_ANSWER,
   POOL_EXHAUSTED_MESSAGE,
   prepareChunkForContext,
+  QUERY_CANCELED_CODE,
   type ChatDependencies,
 } from "../../src/handlers/chat";
 import { REFUSAL_ANSWER } from "../../src/services/bedrock";
@@ -482,12 +483,47 @@ describe("POST /chat handler", () => {
     assert.equal(captured.headers["retry-after"], undefined);
     assert.equal(calls.generateAnswer.length, 0);
   });
+
+  test("returns 504 when Postgres cancels the search at its statement_timeout", async (t) => {
+    t.mock.method(console, "error", () => {});
+    const { deps, calls } = fakeDeps({
+      findRelevantChunks: async () => {
+        throw Object.assign(new Error("canceling statement due to statement timeout"), {
+          code: QUERY_CANCELED_CODE,
+        });
+      },
+    });
+    const { res, captured } = mockResponse();
+
+    await createChatHandler(deps)(mockRequest({ query: "anything" }), res);
+
+    assert.equal(captured.statusCode, 504);
+    assert.deepEqual(captured.body, {
+      error: "The assistant took too long to answer. Please try again.",
+    });
+    assert.equal(captured.headers["retry-after"], undefined);
+    assert.equal(calls.generateAnswer.length, 0);
+  });
 });
 
 describe("isDatabaseTimeoutError", () => {
   test("recognises a Postgres query that ran past query_timeout", () => {
     assert.equal(isDatabaseTimeoutError(new Error(DB_QUERY_TIMEOUT_MESSAGE)), true);
     assert.equal(isDatabaseTimeoutError(new Error("Query read timeout")), true);
+  });
+
+  test("recognises a query cancelled by the server's statement_timeout (57014)", () => {
+    const err = Object.assign(new Error("canceling statement due to statement timeout"), {
+      code: QUERY_CANCELED_CODE,
+    });
+    assert.equal(isDatabaseTimeoutError(err), true);
+    assert.equal(isDatabaseTimeoutError({ code: "57014" }), true);
+  });
+
+  test("does not treat other SQLSTATEs as a query timeout", () => {
+    assert.equal(isDatabaseTimeoutError({ code: "57P01" }), false);
+    assert.equal(isDatabaseTimeoutError({ code: "53300" }), false);
+    assert.equal(isDatabaseTimeoutError({ code: 57014 }), false);
   });
 
   test("does not treat other failures as a query timeout", () => {
