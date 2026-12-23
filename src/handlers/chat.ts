@@ -185,10 +185,14 @@ export function isThrottlingError(err: unknown): boolean {
  * starting up, shutting down or recovering, and 57P01 (admin_shutdown,
  * "terminating connection due to administrator command"), which a pooled
  * connection gets when the server is restarted or fails over, e.g. during
- * an RDS maintenance window. All of them clear on their own: the broken
- * connection is dropped from the pool and the next request opens a new one.
+ * an RDS maintenance window, and 57P02 (crash_shutdown, "terminating
+ * connection because of crash of another server process"), which every
+ * open connection gets when one Postgres backend crashes and the server
+ * restarts its other processes to recover. All of them clear on their own:
+ * the broken connection is dropped from the pool and the next request opens
+ * a new one.
  */
-const TEMPORARY_DATABASE_ERROR_CODES = new Set(["53300", "57P01", "57P03"]);
+const TEMPORARY_DATABASE_ERROR_CODES = new Set(["53300", "57P01", "57P02", "57P03"]);
 
 /**
  * Message pg-pool rejects with when every pooled connection stayed busy for

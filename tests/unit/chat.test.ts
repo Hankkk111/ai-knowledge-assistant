@@ -611,6 +611,17 @@ describe("isTemporaryDatabaseError", () => {
     );
   });
 
+  test("recognises a connection terminated while Postgres recovers from a crash (57P02)", () => {
+    assert.equal(
+      isTemporaryDatabaseError(
+        Object.assign(new Error("terminating connection because of crash of another server process"), {
+          code: "57P02",
+        })
+      ),
+      true
+    );
+  });
+
   test("recognises a full connection pool that had no free connection in time", () => {
     assert.equal(isTemporaryDatabaseError(new Error(POOL_EXHAUSTED_MESSAGE)), true);
     assert.equal(isTemporaryDatabaseError(new Error("timeout exceeded when trying to connect")), true);
@@ -636,6 +647,8 @@ describe("isTemporaryDatabaseError", () => {
   test("does not treat other database or network failures as temporary", () => {
     // 42P01: undefined_table, e.g. schema.sql was never run.
     assert.equal(isTemporaryDatabaseError({ code: "42P01" }), false);
+    // 57014: query_canceled, a statement_timeout, which is a 504 instead.
+    assert.equal(isTemporaryDatabaseError({ code: "57014" }), false);
     assert.equal(isTemporaryDatabaseError({ code: "ECONNREFUSED" }), false);
     assert.equal(isTemporaryDatabaseError({ code: 53300 }), false);
     assert.equal(isTemporaryDatabaseError(new Error("Query read timeout")), false);
