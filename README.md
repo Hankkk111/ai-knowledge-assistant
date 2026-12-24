@@ -75,6 +75,15 @@ The deployed frontend is served from a different origin than the API, so browser
 
 Postgres connections time out after 5 seconds and individual queries after 10 seconds (DB_CONNECTION_TIMEOUT_MS and DB_QUERY_TIMEOUT_MS in src/db/client.ts), so an unreachable database makes /chat return a 502, and a query that runs past its 10 seconds (or past a shorter `statement_timeout` set on the database) a 504, well within the 30-second Lambda timeout instead of hanging until API Gateway gives up.
 
+The API's connections log in with `application_name` set to `ai-knowledge-assistant` (DB_APPLICATION_NAME in src/db/client.ts), so when Postgres refuses new connections with "too many clients already" you can see how many of them come from the API, as opposed to psql sessions or other clients:
+
+```sql
+SELECT application_name, state, count(*)
+FROM pg_stat_activity
+WHERE datname = 'ai_knowledge_assistant'
+GROUP BY application_name, state;
+```
+
 Bedrock calls are limited too, SDK retries included: 5 seconds for the embedding and 22 seconds for the answer (EMBEDDING_TIMEOUT_MS and ANSWER_TIMEOUT_MS in src/services/bedrockClient.ts). A call that takes longer is aborted and /chat returns a 504. When the embedding and the database search were slow, the answer gets less than 22 seconds, so that the whole request stays within 28 seconds (CHAT_TIME_BUDGET_MS in src/handlers/chat.ts) and the 504 is sent before the 30-second Lambda timeout. If less than a second of that budget is left once the search finishes (MIN_ANSWER_TIMEOUT_MS), /chat returns the 504 straight away instead of starting an answer that could only be cut off.
 
 Stopping the dev server with Ctrl+C (SIGINT) or SIGTERM stops accepting new connections, lets in-flight requests finish and closes the Postgres pool before exiting with code 0. If that takes longer than 10 seconds (SHUTDOWN_TIMEOUT_MS in src/shutdown.ts), for example because a request is stuck on a stalled Bedrock call, the process logs a message and exits with code 1 instead of hanging. If the server or the pool fails to close, the other is still closed and the process exits with code 1. A second Ctrl+C while shutting down is ignored.
