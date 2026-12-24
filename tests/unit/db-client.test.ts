@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  DB_APPLICATION_NAME,
   DB_CONNECTION_TIMEOUT_MS,
   DB_QUERY_TIMEOUT_MS,
   DEFAULT_DB_PORT,
@@ -17,7 +18,15 @@ test("buildPoolConfig uses the local Docker defaults when nothing is set", () =>
     password: "postgres",
     connectionTimeoutMillis: DB_CONNECTION_TIMEOUT_MS,
     query_timeout: DB_QUERY_TIMEOUT_MS,
+    application_name: DB_APPLICATION_NAME,
   });
+});
+
+test("buildPoolConfig names the connections so they can be found in pg_stat_activity", () => {
+  const config = buildPoolConfig({ DB_HOST: "db.internal", DB_USER: "app" });
+  assert.equal(config.application_name, "ai-knowledge-assistant");
+  // Postgres truncates application_name to NAMEDATALEN - 1 (63) bytes.
+  assert.ok(Buffer.byteLength(config.application_name!) <= 63);
 });
 
 test("connection and query timeouts leave time to respond before the Lambda times out", () => {

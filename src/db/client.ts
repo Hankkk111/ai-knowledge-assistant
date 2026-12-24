@@ -14,6 +14,15 @@ export const DB_CONNECTION_TIMEOUT_MS = 5_000;
 export const DB_QUERY_TIMEOUT_MS = 10_000;
 
 /**
+ * Sent to Postgres as application_name, so this API's connections can be
+ * told apart from psql sessions and other clients in pg_stat_activity (and
+ * in the server log, with %a in log_line_prefix). That is the first thing to
+ * look at when Postgres reports "too many clients already" (53300), e.g.
+ * while several Lambda instances each hold their own pool.
+ */
+export const DB_APPLICATION_NAME = "ai-knowledge-assistant";
+
+/**
  * Builds the Postgres pool config from environment variables, falling back to
  * the local Docker defaults from the README. An invalid DB_PORT (anything but
  * a plain decimal integer in 1-65535, so also "0x1538" or "1e3") is ignored,
@@ -37,6 +46,7 @@ export function buildPoolConfig(
     password: env.DB_PASSWORD || "postgres",
     connectionTimeoutMillis: DB_CONNECTION_TIMEOUT_MS,
     query_timeout: DB_QUERY_TIMEOUT_MS,
+    application_name: DB_APPLICATION_NAME,
   };
 }
 
