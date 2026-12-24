@@ -64,6 +64,21 @@ describe("describeChatError", () => {
     );
   });
 
+  it("gives a Retry-After of a minute or more in whole minutes, rounded up", () => {
+    expect(formatBusyMessage(59)).toBe(
+      "The knowledge base is busy right now. Please wait 59 seconds and try again."
+    );
+    expect(formatBusyMessage(60)).toBe(
+      "The knowledge base is busy right now. Please wait 1 minute and try again."
+    );
+    expect(formatBusyMessage(61)).toBe(
+      "The knowledge base is busy right now. Please wait 2 minutes and try again."
+    );
+    expect(describeChatError(new ApiError(429, "Too Many Requests", 300))).toBe(
+      "The knowledge base is busy right now. Please wait 5 minutes and try again."
+    );
+  });
+
   it("explains a timeout", () => {
     expect(describeChatError(new RequestTimeoutError(45_000))).toBe(TIMEOUT_MESSAGE);
   });

@@ -14,12 +14,21 @@ export const REJECTED_QUESTION_MESSAGE =
 
 /**
  * Busy message for a throttled request whose response said how long to wait
- * (Retry-After), so the user knows when a retry is worth trying.
+ * (Retry-After), so the user knows when a retry is worth trying. Waits of a
+ * minute or more (parseRetryAfter accepts up to 300 seconds) are given in
+ * whole minutes, rounded up so a retry is never suggested too early: "wait 5
+ * minutes" is easier to act on than "wait 300 seconds".
  */
 export function formatBusyMessage(seconds: number): string {
-  return `The knowledge base is busy right now. Please wait ${seconds} ${
-    seconds === 1 ? "second" : "seconds"
-  } and try again.`;
+  const wait =
+    seconds < 60
+      ? `${seconds} ${seconds === 1 ? "second" : "seconds"}`
+      : formatMinutes(Math.ceil(seconds / 60));
+  return `The knowledge base is busy right now. Please wait ${wait} and try again.`;
+}
+
+function formatMinutes(minutes: number): string {
+  return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
 }
 
 /**
