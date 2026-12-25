@@ -8,6 +8,7 @@ import {
   buildSources,
   CHUNK_SEPARATOR,
   CONNECTION_DROPPED_MESSAGE,
+  CONNECTION_RESET_CODE,
   createChatHandler,
   DB_QUERY_TIMEOUT_MESSAGE,
   dedupeChunks,
@@ -444,6 +445,22 @@ describe("POST /chat handler", () => {
     assert.equal(calls.generateAnswer.length, 0);
   });
 
+  test("returns 503 with Retry-After when the Postgres connection is reset mid-query", async (t) => {
+    t.mock.method(console, "error", () => {});
+    const { deps, calls } = fakeDeps({
+      findRelevantChunks: async () => {
+        throw Object.assign(new Error("read ECONNRESET"), { code: CONNECTION_RESET_CODE });
+      },
+    });
+    const { res, captured } = mockResponse();
+
+    await createChatHandler(deps)(mockRequest({ query: "anything" }), res);
+
+    assert.equal(captured.statusCode, 503);
+    assert.equal(captured.headers["retry-after"], String(THROTTLED_RETRY_AFTER_SECONDS));
+    assert.equal(calls.generateAnswer.length, 0);
+  });
+
   test("returns 504 when the Bedrock model times out", async (t) => {
     t.mock.method(console, "error", () => {});
     const timedOut = Object.assign(new Error("Model has timed out"), {
@@ -630,6 +647,14 @@ describe("isTemporaryDatabaseError", () => {
   test("recognises a connection the server dropped mid-query without a SQLSTATE", () => {
     assert.equal(isTemporaryDatabaseError(new Error(CONNECTION_DROPPED_MESSAGE)), true);
     assert.equal(isTemporaryDatabaseError(new Error("Connection terminated unexpectedly")), true);
+  });
+
+  test("recognises a connection reset mid-query (ECONNRESET)", () => {
+    assert.equal(
+      isTemporaryDatabaseError(Object.assign(new Error("read ECONNRESET"), { code: CONNECTION_RESET_CODE })),
+      true
+    );
+    assert.equal(isTemporaryDatabaseError({ code: "ECONNRESET" }), true);
   });
 
   test("does not treat our own shutdown as a dropped connection", () => {

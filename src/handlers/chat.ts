@@ -220,10 +220,24 @@ export const POOL_EXHAUSTED_MESSAGE = "timeout exceeded when trying to connect";
 export const CONNECTION_DROPPED_MESSAGE = "Connection terminated unexpectedly";
 
 /**
+ * Node's error code for a TCP connection reset by the other end (RST rather
+ * than a clean close). When that happens to a pooled Postgres connection mid-
+ * query, e.g. a NAT gateway or load balancer dropping an idle flow or the
+ * database host going away during a failover, pg rejects the query with the
+ * socket error itself ("read ECONNRESET") before it reports
+ * CONNECTION_DROPPED_MESSAGE, so that message alone does not catch it. pg
+ * discards the broken client, and the next request opens a new connection.
+ * A reset that survives the AWS SDK's own retries on a Bedrock call is just
+ * as temporary, so it is not told apart.
+ */
+export const CONNECTION_RESET_CODE = "ECONNRESET";
+
+/**
  * True when Postgres refused the connection for a temporary reason (see
  * TEMPORARY_DATABASE_ERROR_CODES), the connection pool had no free
  * connection in time (see POOL_EXHAUSTED_MESSAGE), or the connection was
- * dropped mid-query (see CONNECTION_DROPPED_MESSAGE). pg exposes the SQLSTATE
+ * dropped or reset mid-query (see CONNECTION_DROPPED_MESSAGE and
+ * CONNECTION_RESET_CODE). pg exposes the SQLSTATE
  * as `code`. Like Bedrock throttling, that is worth retrying in a few
  * seconds, so it is reported as 503 with Retry-After instead of the generic
  * 502.
@@ -232,6 +246,7 @@ export function isTemporaryDatabaseError(err: unknown): boolean {
   if (typeof err !== "object" || err === null) return false;
   const { code, message } = err as { code?: unknown; message?: unknown };
   if (message === POOL_EXHAUSTED_MESSAGE || message === CONNECTION_DROPPED_MESSAGE) return true;
+  if (code === CONNECTION_RESET_CODE) return true;
   return typeof code === "string" && TEMPORARY_DATABASE_ERROR_CODES.has(code);
 }
 
