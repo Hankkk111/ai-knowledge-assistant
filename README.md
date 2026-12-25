@@ -24,6 +24,8 @@ A RAG-based (Retrieval-Augmented Generation) Q&A assistant. Upload documents, as
 
 ## Local development
 
+Requires Node.js 20 or newer, the version the Lambda runtime (nodejs20.x), the EC2 host and CI use. The frontend's Vite 8 needs Node 20.19+ or 22.12+; both package.json files declare this in `engines`, so npm warns on an older version.
+
 Backend, runs on localhost:3000:
 
     npm install
