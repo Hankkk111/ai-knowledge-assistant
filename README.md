@@ -245,7 +245,9 @@ BASE_URL defaults to the EC2 deployment; whitespace around it and trailing slash
 - frontend/src/messages.ts, conversation history helpers (dropping a failed question before it is retried, detecting a blank question)
 - frontend/src/motion.ts, picks smooth or instant scrolling for new messages based on prefers-reduced-motion
 - frontend/src/types.ts, chat message and source types
+- frontend/vite.config.ts, Vite config, including the dev-server proxy of /chat and /health to the local backend (API_PROXY_TARGET)
 - infra/*.tf, Terraform resource definitions
+- infra/ansible/, Ansible playbook (site.yml) that sets up the EC2 host and deploys the API as a systemd service
 - tests/unit/*.test.ts, backend unit tests (`npm test`)
 - tests/unit/helpers/, shared test helpers (e.g. reading the Lambda timeout from infra/lambda.tf)
 - tests/integration/test_deployment.py, pytest checks against a running deployment
