@@ -233,11 +233,22 @@ export const CONNECTION_DROPPED_MESSAGE = "Connection terminated unexpectedly";
 export const CONNECTION_RESET_CODE = "ECONNRESET";
 
 /**
+ * Node's error code for writing to a socket the other end has already
+ * closed. When a pooled Postgres connection was dropped while it sat idle
+ * (e.g. a NAT gateway timing out the flow, or the database host going away)
+ * and pg's idle "error" event has not fired yet, sending the next query fails
+ * with "write EPIPE" instead of ECONNRESET. It is the same dead connection
+ * seen from the writing side: pg discards the client, and the next request
+ * opens a new connection.
+ */
+export const BROKEN_PIPE_CODE = "EPIPE";
+
+/**
  * True when Postgres refused the connection for a temporary reason (see
  * TEMPORARY_DATABASE_ERROR_CODES), the connection pool had no free
  * connection in time (see POOL_EXHAUSTED_MESSAGE), or the connection was
- * dropped or reset mid-query (see CONNECTION_DROPPED_MESSAGE and
- * CONNECTION_RESET_CODE). pg exposes the SQLSTATE
+ * dropped or reset mid-query (see CONNECTION_DROPPED_MESSAGE,
+ * CONNECTION_RESET_CODE and BROKEN_PIPE_CODE). pg exposes the SQLSTATE
  * as `code`. Like Bedrock throttling, that is worth retrying in a few
  * seconds, so it is reported as 503 with Retry-After instead of the generic
  * 502.
@@ -246,7 +257,7 @@ export function isTemporaryDatabaseError(err: unknown): boolean {
   if (typeof err !== "object" || err === null) return false;
   const { code, message } = err as { code?: unknown; message?: unknown };
   if (message === POOL_EXHAUSTED_MESSAGE || message === CONNECTION_DROPPED_MESSAGE) return true;
-  if (code === CONNECTION_RESET_CODE) return true;
+  if (code === CONNECTION_RESET_CODE || code === BROKEN_PIPE_CODE) return true;
   return typeof code === "string" && TEMPORARY_DATABASE_ERROR_CODES.has(code);
 }
 

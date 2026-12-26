@@ -9,6 +9,7 @@ import {
   CHUNK_SEPARATOR,
   CONNECTION_DROPPED_MESSAGE,
   CONNECTION_RESET_CODE,
+  BROKEN_PIPE_CODE,
   createChatHandler,
   DB_QUERY_TIMEOUT_MESSAGE,
   dedupeChunks,
@@ -461,6 +462,22 @@ describe("POST /chat handler", () => {
     assert.equal(calls.generateAnswer.length, 0);
   });
 
+  test("returns 503 with Retry-After when the query is written to a closed Postgres connection", async (t) => {
+    t.mock.method(console, "error", () => {});
+    const { deps, calls } = fakeDeps({
+      findRelevantChunks: async () => {
+        throw Object.assign(new Error("write EPIPE"), { code: BROKEN_PIPE_CODE });
+      },
+    });
+    const { res, captured } = mockResponse();
+
+    await createChatHandler(deps)(mockRequest({ query: "anything" }), res);
+
+    assert.equal(captured.statusCode, 503);
+    assert.equal(captured.headers["retry-after"], String(THROTTLED_RETRY_AFTER_SECONDS));
+    assert.equal(calls.generateAnswer.length, 0);
+  });
+
   test("returns 504 when the Bedrock model times out", async (t) => {
     t.mock.method(console, "error", () => {});
     const timedOut = Object.assign(new Error("Model has timed out"), {
@@ -655,6 +672,14 @@ describe("isTemporaryDatabaseError", () => {
       true
     );
     assert.equal(isTemporaryDatabaseError({ code: "ECONNRESET" }), true);
+  });
+
+  test("recognises a query written to a connection that was already closed (EPIPE)", () => {
+    assert.equal(
+      isTemporaryDatabaseError(Object.assign(new Error("write EPIPE"), { code: BROKEN_PIPE_CODE })),
+      true
+    );
+    assert.equal(isTemporaryDatabaseError({ code: "EPIPE" }), true);
   });
 
   test("does not treat our own shutdown as a dropped connection", () => {
