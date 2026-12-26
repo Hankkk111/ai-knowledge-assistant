@@ -188,11 +188,15 @@ export function isThrottlingError(err: unknown): boolean {
  * an RDS maintenance window, and 57P02 (crash_shutdown, "terminating
  * connection because of crash of another server process"), which every
  * open connection gets when one Postgres backend crashes and the server
- * restarts its other processes to recover. All of them clear on their own:
+ * restarts its other processes to recover, and 57P05
+ * (idle_session_timeout, "terminating connection due to idle-session
+ * timeout"), which Postgres 14+ sends when a pooled connection sat idle past
+ * the server's idle_session_timeout (e.g. one set in an RDS parameter group)
+ * and the next query raced the server closing it. All of them clear on their own:
  * the broken connection is dropped from the pool and the next request opens
  * a new one.
  */
-const TEMPORARY_DATABASE_ERROR_CODES = new Set(["53300", "57P01", "57P02", "57P03"]);
+const TEMPORARY_DATABASE_ERROR_CODES = new Set(["53300", "57P01", "57P02", "57P03", "57P05"]);
 
 /**
  * Message pg-pool rejects with when every pooled connection stayed busy for

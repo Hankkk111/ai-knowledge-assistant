@@ -656,6 +656,17 @@ describe("isTemporaryDatabaseError", () => {
     );
   });
 
+  test("recognises a connection closed at the server's idle_session_timeout (57P05)", () => {
+    assert.equal(
+      isTemporaryDatabaseError(
+        Object.assign(new Error("terminating connection due to idle-session timeout"), {
+          code: "57P05",
+        })
+      ),
+      true
+    );
+  });
+
   test("recognises a full connection pool that had no free connection in time", () => {
     assert.equal(isTemporaryDatabaseError(new Error(POOL_EXHAUSTED_MESSAGE)), true);
     assert.equal(isTemporaryDatabaseError(new Error("timeout exceeded when trying to connect")), true);
