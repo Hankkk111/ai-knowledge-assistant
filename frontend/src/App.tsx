@@ -142,10 +142,14 @@ export default function App() {
           </div>
 
           {/* Announce progress and failures to screen readers, which would
-              otherwise get no feedback after submitting a question. */}
-          {loading && (
-            <p role="status" className="text-paper/40 font-mono text-xs">searching…</p>
-          )}
+              otherwise get no feedback after submitting a question. The
+              status region stays in the page and only its text changes, for
+              the same reason as the log above: a role="status" element
+              inserted together with "searching…" is often not announced.
+              empty:hidden keeps the idle, empty region from adding a gap. */}
+          <p role="status" className="text-paper/40 font-mono text-xs empty:hidden">
+            {loading && "searching…"}
+          </p>
 
           {error && (
             <p role="alert" className="text-red-400/80 text-sm">{error}</p>
