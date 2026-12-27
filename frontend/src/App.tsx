@@ -107,8 +107,12 @@ export default function App() {
                   <div>
                     {/* Answers often come back as paragraphs or numbered
                         lists; keep their line breaks instead of letting HTML
-                        collapse them into one block of text. */}
-                    <p className="font-serif text-lg leading-relaxed text-paper whitespace-pre-line break-words">
+                        collapse them into one block of text. pre-wrap rather
+                        than pre-line, so the leading spaces that indent a
+                        nested list item or a code line are kept too (the API
+                        trims the answer, so there is no stray blank space at
+                        its start or end). */}
+                    <p className="font-serif text-lg leading-relaxed text-paper whitespace-pre-wrap break-words">
                       {msg.content}
                     </p>
                     {msg.sources && msg.sources.length > 0 && (
