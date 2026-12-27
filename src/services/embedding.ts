@@ -56,6 +56,9 @@ export async function embedText(text: string): Promise<number[]> {
   const command = new InvokeModelCommand({
     modelId: EMBEDDING_MODEL_ID,
     contentType: "application/json",
+    // decodeJsonBody parses the response as JSON, so ask for JSON explicitly
+    // rather than relying on Bedrock's default response type.
+    accept: "application/json",
     body: buildEmbeddingRequest(text),
   });
 

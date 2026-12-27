@@ -161,6 +161,9 @@ export async function generateAnswer(
   const command = new InvokeModelCommand({
     modelId: ANSWER_MODEL_ID,
     contentType: "application/json",
+    // decodeJsonBody parses the response as JSON, so ask for JSON explicitly
+    // rather than relying on Bedrock's default response type.
+    accept: "application/json",
     body: buildAnswerRequest(query, context),
   });
 

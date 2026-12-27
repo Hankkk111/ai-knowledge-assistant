@@ -33,9 +33,10 @@ describe("embedText", () => {
     assert.deepEqual(await embedText("refund policy"), vector);
 
     assert.equal(sent.length, 1);
-    const { modelId, contentType, body } = sent[0].input;
+    const { modelId, contentType, accept, body } = sent[0].input;
     assert.equal(modelId, EMBEDDING_MODEL_ID);
     assert.equal(contentType, "application/json");
+    assert.equal(accept, "application/json");
     assert.equal(JSON.parse(body as string).inputText, "refund policy");
   });
 
@@ -65,9 +66,10 @@ describe("generateAnswer", () => {
     );
 
     assert.equal(sent.length, 1);
-    const { modelId, contentType, body } = sent[0].input;
+    const { modelId, contentType, accept, body } = sent[0].input;
     assert.equal(modelId, ANSWER_MODEL_ID);
     assert.equal(contentType, "application/json");
+    assert.equal(accept, "application/json");
     const prompt = JSON.parse(body as string).messages[0].content as string;
     assert.match(prompt, /Refunds take 30 days\./);
     assert.match(prompt, /Question: How long do refunds take\?$/);
