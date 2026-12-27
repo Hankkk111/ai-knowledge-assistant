@@ -20,6 +20,14 @@ permissions:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    # 20 is what the Lambda runtime (nodejs20.x) and the EC2 host run today.
+    # package.json allows any Node 20+, and 22 is the next Lambda runtime to
+    # move to, so check that the build and tests pass there too before that
+    # upgrade rather than during it.
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['20', '22']
     # Install, build and tests finish in a couple of minutes; a run still going
     # after 10 is stuck (e.g. a hung npm download or a test that never
     # settles), so don't let it hold a runner for GitHub's 6-hour default.
@@ -29,7 +37,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: ${{ matrix.node-version }}
           cache: npm
 
       - run: npm ci
