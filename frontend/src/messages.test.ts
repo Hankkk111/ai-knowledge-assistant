@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dropFailedQuestion, isBlankQuery } from "./messages";
+import { dropFailedQuestion, isBlankQuery, restoreFailedQuestion } from "./messages";
 import type { Message } from "./types";
 
 describe("dropFailedQuestion", () => {
@@ -50,4 +50,21 @@ describe("isBlankQuery", () => {
   ])("is false for %s", (_name, query) => {
     expect(isBlankQuery(query)).toBe(false);
   });
+});
+
+describe("restoreFailedQuestion", () => {
+  it("puts the failed question back into an empty box", () => {
+    expect(restoreFailedQuestion("", "How do I deploy?")).toBe("How do I deploy?");
+  });
+
+  it("keeps a new question the user started typing while waiting", () => {
+    expect(restoreFailedQuestion("And on EC2?", "How do I deploy?")).toBe("And on EC2?");
+  });
+
+  it.each([" ", "\n\t", "\u200B"])(
+    "replaces input with no visible text (%j) with the failed question",
+    (current) => {
+      expect(restoreFailedQuestion(current, "How do I deploy?")).toBe("How do I deploy?");
+    }
+  );
 });

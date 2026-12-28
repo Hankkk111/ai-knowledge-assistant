@@ -25,3 +25,15 @@ export function dropFailedQuestion(messages: Message[], query: string): Message[
 export function isBlankQuery(query: string): boolean {
   return /^[\s\p{Cf}]*$/u.test(query);
 }
+
+/**
+ * Text to leave in the input box after `query` failed. The question is put
+ * back so it can be retried or edited without retyping it, unless the user
+ * has already started typing a new one while waiting. Only visible text
+ * counts as a new question: a stray space or a zero-width character typed
+ * while "searching…" was shown would otherwise keep the failed question from
+ * being restored, leaving the user to type it all again.
+ */
+export function restoreFailedQuestion(current: string, query: string): string {
+  return isBlankQuery(current) ? query : current;
+}
