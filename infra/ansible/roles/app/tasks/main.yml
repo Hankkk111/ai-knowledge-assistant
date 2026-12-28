@@ -39,8 +39,11 @@
   become: yes
   become_user: deployer
 
+# --omit=dev rather than --production: npm 9+ (Node 20 ships npm 10) treats
+# --production as deprecated and warns "Use `--omit=dev` instead" on every
+# deploy. The README's Lambda packaging step already uses --omit=dev.
 - name: Prune devDependencies for production
-  shell: npm prune --production
+  shell: npm prune --omit=dev
   args:
     chdir: /home/deployer/app
   become: yes
