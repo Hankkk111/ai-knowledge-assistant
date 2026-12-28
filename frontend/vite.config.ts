@@ -10,12 +10,20 @@ import tailwindcss from '@tailwindcss/vite'
 // counts as unset.
 const apiProxyTarget = process.env.API_PROXY_TARGET?.trim() || 'http://localhost:3000'
 
+const apiProxy = {
+  '/chat': apiProxyTarget,
+  '/health': apiProxyTarget,
+}
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    proxy: {
-      '/chat': apiProxyTarget,
-      '/health': apiProxyTarget,
-    },
+    proxy: apiProxy,
+  },
+  // `vite preview` does not use server.proxy. A build made with an empty
+  // VITE_API_BASE calls relative paths, so without this its /chat requests
+  // reached the preview server itself and every question failed with a 404.
+  preview: {
+    proxy: apiProxy,
   },
 })

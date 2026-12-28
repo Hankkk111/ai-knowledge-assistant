@@ -8,7 +8,7 @@ React 19 + TypeScript + Tailwind CSS 4 chat UI for the AI Knowledge Assistant AP
 | --- | --- |
 | `npm run dev` | Start the Vite dev server with hot reload |
 | `npm run build` | Type-check (`tsc -b`) and build the production bundle into `dist/` |
-| `npm run preview` | Serve the built `dist/` locally |
+| `npm run preview` | Serve the built `dist/` locally (proxies `/chat` and `/health` like the dev server) |
 | `npm test` | Run the Vitest unit tests (`src/*.test.ts`) |
 | `npm run lint` | Lint with Oxlint (`.oxlintrc.json`) |
 
