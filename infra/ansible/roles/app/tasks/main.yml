@@ -54,13 +54,18 @@
   become: yes
   become_user: deployer
 
+# network.target only orders the service after the network stack is set up,
+# not after the instance has an address and a route. Started that early at
+# boot, the first questions could fail to reach Postgres or Bedrock, so wait
+# for network-online.target (and pull it in with Wants=) instead.
 - name: Install systemd service file
   copy:
     dest: /etc/systemd/system/ai-knowledge-assistant.service
     content: |
       [Unit]
       Description=AI Knowledge Assistant backend
-      After=network.target
+      Wants=network-online.target
+      After=network-online.target
 
       [Service]
       Type=simple
