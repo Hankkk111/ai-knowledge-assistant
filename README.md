@@ -198,7 +198,7 @@ The playbook in infra/ansible sets up the EC2 instance: Node.js, the firewall, l
     cd infra/ansible
     ansible-playbook -i inventory.ini site.yml
 
-It builds the main branch it clones from GitHub, not your working copy, so push changes first. Running it again deploys the latest main and restarts the service. It ends with the health check below, retried for a few seconds while the service starts.
+It builds the main branch it clones from GitHub, not your working copy, so push changes first. Dependencies are installed with `npm ci`, so the host gets exactly the versions in package-lock.json, and a lockfile that is out of step with package.json fails the deploy instead of being rewritten on the host. Running it again deploys the latest main and restarts the service. It ends with the health check below, retried for a few seconds while the service starts.
 
 ## Health check script
 
