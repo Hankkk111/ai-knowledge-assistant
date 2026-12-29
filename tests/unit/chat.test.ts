@@ -303,6 +303,33 @@ describe("POST /chat handler", () => {
     });
   }
 
+  for (const [label, query] of [
+    ["a lone high surrogate", "what does \uD83D mean?"],
+    ["a lone low surrogate", "\uDE00 refunds"],
+    ["a surrogate pair in the wrong order", "refunds \uDE00\uD83D"],
+  ] as const) {
+    test(`rejects a query with ${label} with 400`, async () => {
+      const { deps, calls } = fakeDeps();
+      const { res, captured } = mockResponse();
+
+      await createChatHandler(deps)(mockRequest({ query }), res);
+
+      assert.equal(captured.statusCode, 400);
+      assert.deepEqual(captured.body, { error: "query must be valid Unicode text" });
+      assert.equal(calls.embedText.length, 0, "services must not be called");
+    });
+  }
+
+  test("accepts a query with an emoji written as a surrogate pair", async () => {
+    const { deps, calls } = fakeDeps();
+    const { res, captured } = mockResponse();
+
+    await createChatHandler(deps)(mockRequest({ query: "what does \uD83D\uDE00 mean?" }), res);
+
+    assert.equal(captured.statusCode, 200);
+    assert.deepEqual(calls.embedText, ["what does \u{1F600} mean?"]);
+  });
+
   test("accepts a query of exactly MAX_QUERY_LENGTH characters", async () => {
     const { deps } = fakeDeps();
     const { res, captured } = mockResponse();

@@ -18,6 +18,11 @@ export const MAX_QUERY_LENGTH = 2000;
 // characters (category Cf, e.g. U+200B ZERO WIDTH SPACE).
 const BLANK_TEXT = /^[\s\p{Cf}]*$/u;
 
+// Matches an unpaired UTF-16 surrogate (category Cs). With the `u` flag a
+// correctly paired surrogate is read as one astral code point (e.g. an
+// emoji), so only a half of a pair that has lost its other half matches.
+const UNPAIRED_SURROGATE = /\p{Cs}/u;
+
 // Maximum length, in Unicode code points, of the source snippet returned per chunk.
 export const SNIPPET_LENGTH = 150;
 
@@ -390,6 +395,16 @@ export function createChatHandler(
     // for, so treat it like a blank one instead of paying for an embedding.
     if (BLANK_TEXT.test(query)) {
       res.status(400).json({ error: "query is required" });
+      return;
+    }
+
+    // JSON allows escapes such as "\uD83D" on their own, but half of a
+    // surrogate pair is not a character: it cannot be encoded as UTF-8, and
+    // a client that cut a string in the middle of an emoji would only get a
+    // 502 from Bedrock (or an embedding of mangled text), which tells it to
+    // retry a request that can never work. Reject it as a bad request.
+    if (UNPAIRED_SURROGATE.test(query)) {
+      res.status(400).json({ error: "query must be valid Unicode text" });
       return;
     }
 
