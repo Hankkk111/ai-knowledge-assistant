@@ -26,9 +26,14 @@
   become: yes
   become_user: deployer
 
+# ci: runs `npm ci` instead of `npm install`, so the host builds with exactly
+# the versions in package-lock.json (the ones CI tested) rather than whatever
+# newer versions the semver ranges in package.json allow on the day of the
+# deploy, and a lockfile out of step with package.json fails the deploy.
 - name: Install full dependencies (including devDependencies, needed to build)
   npm:
     path: /home/deployer/app
+    ci: yes
   become: yes
   become_user: deployer
 
