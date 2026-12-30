@@ -113,7 +113,8 @@ export function createCorsMiddleware(allowed: AllowedOrigins) {
     }
 
     // A preflight is an OPTIONS request with Access-Control-Request-Method.
-    // A plain OPTIONS request still reaches the routes (and their 405).
+    // A plain OPTIONS request still reaches the routes, which answer it
+    // with their Allow header (see methodNotAllowed in src/app.ts).
     if (req.method === "OPTIONS" && req.headers["access-control-request-method"] !== undefined) {
       if (allowOrigin !== undefined) {
         res.set({

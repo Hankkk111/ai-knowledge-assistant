@@ -145,14 +145,31 @@ describe("app error handling", () => {
   test("wrong method on /chat returns a 405 JSON error with an Allow header", async () => {
     const res = await fetch(`${baseUrl}/chat`);
     assert.equal(res.status, 405);
-    assert.equal(res.headers.get("allow"), "POST");
+    assert.equal(res.headers.get("allow"), "POST, OPTIONS");
     assert.deepEqual(await res.json(), { error: "method GET not allowed on /chat; use POST" });
   });
 
   test("wrong method on /health returns a 405 JSON error", async () => {
     const res = await fetch(`${baseUrl}/health`, { method: "DELETE" });
     assert.equal(res.status, 405);
-    assert.equal(res.headers.get("allow"), "GET, HEAD");
+    assert.equal(res.headers.get("allow"), "GET, HEAD, OPTIONS");
+  });
+
+  test("a plain OPTIONS request on a known route gets 204 with the Allow header", async () => {
+    for (const [path, allow] of [
+      ["/chat", "POST, OPTIONS"],
+      ["/health", "GET, HEAD, OPTIONS"],
+    ]) {
+      const res = await fetch(`${baseUrl}${path}`, { method: "OPTIONS" });
+      assert.equal(res.status, 204, path);
+      assert.equal(res.headers.get("allow"), allow, path);
+      assert.equal(await res.text(), "", path);
+    }
+  });
+
+  test("OPTIONS on an unknown route is still a 404", async () => {
+    const res = await fetch(`${baseUrl}/nope`, { method: "OPTIONS" });
+    assert.equal(res.status, 404);
   });
 
   test("HEAD /health is still served by the GET route", async () => {

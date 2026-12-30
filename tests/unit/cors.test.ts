@@ -221,9 +221,11 @@ describe("CORS on the app (default: any origin)", () => {
     assert.equal(res.headers.get("access-control-max-age"), String(CORS_MAX_AGE_SECONDS));
   });
 
-  test("a plain OPTIONS request (not a preflight) still gets the 405", async () => {
+  test("a plain OPTIONS request (not a preflight) reaches the route's Allow answer", async () => {
     const res = await fetch(`${baseUrl}/chat`, { method: "OPTIONS" });
-    assert.equal(res.status, 405);
+    assert.equal(res.status, 204);
+    assert.equal(res.headers.get("allow"), "POST, OPTIONS");
+    assert.equal(res.headers.get("access-control-allow-methods"), null);
   });
 
   test("JSON error responses carry CORS headers so the browser can read them", async () => {

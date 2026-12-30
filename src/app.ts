@@ -27,14 +27,23 @@ app.use(express.json({ limit: JSON_BODY_LIMIT }));
  * Answers requests that hit a known route with an unsupported method (e.g.
  * `GET /chat`) with 405 and an `Allow` header, instead of letting them fall
  * through to the 404 handler as if the route did not exist.
+ * A plain OPTIONS request (not a CORS preflight, which the CORS middleware
+ * answers first) asks which methods the route supports, so it gets 204 with
+ * the same `Allow` header rather than a 405 saying OPTIONS itself is not
+ * allowed. OPTIONS is listed in `Allow` for that reason.
  */
 export function methodNotAllowed(allowed: string[]) {
-  const allow = allowed.join(", ");
+  const allow = [...allowed, "OPTIONS"].join(", ");
+  const suggested = allowed.join(", ");
   return (req: Request, res: Response) => {
+    if (req.method === "OPTIONS") {
+      res.status(204).set("Allow", allow).end();
+      return;
+    }
     res
       .status(405)
       .set("Allow", allow)
-      .json({ error: `method ${req.method} not allowed on ${req.path}; use ${allow}` });
+      .json({ error: `method ${req.method} not allowed on ${req.path}; use ${suggested}` });
   };
 }
 
