@@ -5,7 +5,9 @@ import {
   DB_CONNECTION_TIMEOUT_MS,
   DB_QUERY_TIMEOUT_MS,
   DEFAULT_DB_PORT,
+  KNOWN_SSL_MODES,
   buildPoolConfig,
+  checkSslMode,
   pool,
 } from "../../src/db/client";
 
@@ -100,4 +102,30 @@ test("an idle client error on the pool is logged instead of crashing the process
   // Without an "error" listener this emit would throw.
   assert.doesNotThrow(() => pool.emit("error", new Error("connection terminated unexpectedly")));
   assert.equal(logged.mock.callCount(), 1);
+});
+
+test("checkSslMode accepts every PGSSLMODE value node-postgres understands", () => {
+  const warnings: string[] = [];
+  for (const mode of KNOWN_SSL_MODES) {
+    checkSslMode({ PGSSLMODE: mode }, (m) => warnings.push(m));
+  }
+  assert.deepEqual(warnings, []);
+});
+
+test("checkSslMode stays quiet when PGSSLMODE is unset or blank", () => {
+  const warnings: string[] = [];
+  checkSslMode({}, (m) => warnings.push(m));
+  checkSslMode({ PGSSLMODE: "" }, (m) => warnings.push(m));
+  checkSslMode({ PGSSLMODE: "  " }, (m) => warnings.push(m));
+  assert.deepEqual(warnings, []);
+});
+
+test("checkSslMode warns about a PGSSLMODE value pg would silently ignore", () => {
+  for (const value of ["required", "REQUIRE", " require", "true", "allow"]) {
+    const warnings: string[] = [];
+    checkSslMode({ PGSSLMODE: value }, (m) => warnings.push(m));
+    assert.equal(warnings.length, 1, value);
+    assert.ok(warnings[0].includes(JSON.stringify(value)), warnings[0]);
+    assert.ok(warnings[0].includes("without TLS"), warnings[0]);
+  }
 });
