@@ -57,6 +57,7 @@ Configuration, all optional (defaults match the local setup above):
 | DB_HOST / DB_PORT | localhost / 5433 | Postgres connection |
 | DB_NAME | ai_knowledge_assistant | Postgres database |
 | DB_USER / DB_PASSWORD | postgres / postgres | Postgres credentials |
+| PGSSLMODE | unset (no TLS) | TLS for the Postgres connection, read by node-postgres itself |
 | BEDROCK_REGION | us-east-1 | Region for Bedrock embedding and generation calls |
 | ANSWER_MODEL_ID | anthropic.claude-3-5-sonnet-20241022-v2:0 | Bedrock model (or inference profile) that writes the answers |
 | CHUNK_LIMIT | 5 | Number of chunks retrieved and sent to the model per question (1 to 20) |
@@ -68,6 +69,8 @@ PORT and DB_PORT must be a plain decimal number from 1 to 65535. Any other value
 ANSWER_MODEL_ID is trimmed, and a blank value falls back to the default. It can be a model ID, a cross-region inference profile ID (e.g. `us.anthropic.claude-3-5-sonnet-20241022-v2:0`) or an ARN. The answer request uses the Anthropic Messages format, so the model must be a Claude model that is enabled in BEDROCK_REGION; a value that names no Anthropic model and is not an ARN (e.g. `amazon.nova-pro-v1:0`) is ignored, with a warning in the log at startup, and the default is used. The embedding model is fixed, since the `vector(1024)` column in src/db/schema.sql depends on it.
 
 DB_HOST, DB_NAME and DB_USER are trimmed, so a stray space or newline (e.g. from an .env file) doesn't break the connection, and a blank value falls back to the default. DB_PASSWORD is used exactly as given.
+
+The connection is unencrypted unless PGSSLMODE is set, which a database that only accepts TLS (e.g. RDS with `rds.force_ssl` on, the default from PostgreSQL 15) needs. node-postgres reads it directly and understands only `disable`, `prefer`, `require`, `verify-ca`, `verify-full` and `no-verify`, written exactly like that; any other value (`required`, `REQUIRE`, `allow`) is ignored, so the API connects without TLS and logs a warning at startup that names the value. Unlike libpq, `prefer`, `require`, `verify-ca` and `verify-full` all mean TLS with full certificate and host name checks, so for a server whose certificate is not signed by a CA Node trusts (such as the Amazon RDS CA), point NODE_EXTRA_CA_CERTS at its CA bundle, or use `no-verify` to encrypt without checking the certificate.
 
 CHUNK_LIMIT must be a plain whole number from 1 to 20; any other value is ignored, with a warning in the log at startup, and 5 is used.
 
