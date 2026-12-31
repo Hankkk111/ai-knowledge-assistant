@@ -87,9 +87,10 @@ export function parseRetryAfter(value: string | null): number | undefined {
   return seconds >= 1 && seconds <= 300 ? seconds : undefined;
 }
 
-// Text with nothing visible in it: only whitespace and invisible format
-// characters such as a zero-width space (U+200B), which trim() leaves in place.
-const BLANK_TEXT = /^[\s\p{Cf}]*$/u;
+// Text with nothing visible in it: only whitespace, control characters such
+// as NUL, and invisible format characters such as a zero-width space
+// (U+200B), all of which trim() leaves in place.
+const BLANK_TEXT = /^[\s\p{Cc}\p{Cf}]*$/u;
 
 async function readErrorMessage(res: Response): Promise<string | undefined> {
   try {

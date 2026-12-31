@@ -43,6 +43,7 @@ describe("parseChatResponse", () => {
         { documentId: "doc-1", snippet: "" },
         { documentId: "doc-2", snippet: " \n\t" },
         { documentId: "doc-4", snippet: "\u200b\u200b" },
+        { documentId: "doc-5", snippet: "\u0000\u0000" },
         { documentId: "doc-3", snippet: "Paris is the capital" },
       ],
     });
@@ -57,6 +58,7 @@ describe("parseChatResponse", () => {
     ["an empty answer", { answer: "" }],
     ["a whitespace-only answer", { answer: "  \n " }],
     ["an answer of only zero-width spaces", { answer: "\u200b\u200b" }],
+    ["an answer of only control characters", { answer: "\u0000\n\u0007" }],
   ])("throws on %s", (_name, body) => {
     expect(() => parseChatResponse(body)).toThrow("API response did not contain an answer");
   });
