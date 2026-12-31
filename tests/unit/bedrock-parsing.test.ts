@@ -111,6 +111,10 @@ describe("parseAnswerResponse", () => {
       () => parseAnswerResponse({ content: [{ type: "text", text: "\u200b \u200b" }] }),
       /generated text/
     );
+    assert.throws(
+      () => parseAnswerResponse({ content: [{ type: "text", text: "\u0000\n\u0000" }] }),
+      /generated text/
+    );
   });
 
   test("marks an answer cut off by the token limit with an ellipsis", () => {
