@@ -192,6 +192,33 @@ describe("POST /chat handler", () => {
     assert.equal(calls.generateAnswer[0][1], "Refunds take 5 days.");
   });
 
+  test("ignores chunks made only of control characters", async () => {
+    const { deps, calls } = fakeDeps({
+      findRelevantChunks: async () => [
+        chunk("doc-a", "\u0000\u0000\f\u0007"),
+        chunk("doc-b", "Refunds take 5 days."),
+      ],
+    });
+    const { res, captured } = mockResponse();
+
+    await createChatHandler(deps)(mockRequest({ query: "How long do refunds take?" }), res);
+
+    assert.deepEqual((captured.body as { sources: unknown[] }).sources, [
+      { documentId: "doc-b", snippet: "Refunds take 5 days." },
+    ]);
+    assert.equal(calls.generateAnswer[0][1], "Refunds take 5 days.");
+  });
+
+  test("accepts a query with a control character next to visible text", async () => {
+    const { deps, calls } = fakeDeps();
+    const { res, captured } = mockResponse();
+
+    await createChatHandler(deps)(mockRequest({ query: "refund\u0007 policy" }), res);
+
+    assert.equal(captured.statusCode, 200);
+    assert.equal(calls.embedText.length, 1);
+  });
+
   test("does not call the model when every retrieved chunk is blank", async () => {
     const { deps, calls } = fakeDeps({ findRelevantChunks: async () => [chunk("doc-a", "   ")] });
     const { res, captured } = mockResponse();
@@ -254,6 +281,7 @@ describe("POST /chat handler", () => {
     ["whitespace-only query", { query: "   \t\n" }],
     ["query of only zero-width spaces", { query: "\u200b\u200b" }],
     ["query of only invisible format characters", { query: " \u00ad\u2060\u200d " }],
+    ["query of only control characters", { query: "\u0000\u0007\u001b\u007f" }],
   ] as const) {
     test(`rejects ${label} with 400`, async () => {
       const { deps, calls } = fakeDeps();

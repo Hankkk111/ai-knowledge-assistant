@@ -14,9 +14,11 @@ export const NO_CONTEXT_ANSWER =
 // Upper bound on query length, to keep embedding and generation costs predictable.
 export const MAX_QUERY_LENGTH = 2000;
 
-// Matches text with no visible content: only whitespace and Unicode format
-// characters (category Cf, e.g. U+200B ZERO WIDTH SPACE).
-const BLANK_TEXT = /^[\s\p{Cf}]*$/u;
+// Matches text with no visible content: only whitespace, control characters
+// (category Cc, e.g. NUL or BEL, which JSON clients can send as \u0000
+// escapes and which render as nothing or as a replacement box) and Unicode
+// format characters (category Cf, e.g. U+200B ZERO WIDTH SPACE).
+const BLANK_TEXT = /^[\s\p{Cc}\p{Cf}]*$/u;
 
 // Matches an unpaired UTF-16 surrogate (category Cs). With the `u` flag a
 // correctly paired surrogate is read as one astral code point (e.g. an
