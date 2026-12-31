@@ -39,6 +39,7 @@ describe("isBlankQuery", () => {
     ["whitespace", "  \t\n"],
     ["zero-width spaces", "​​"],
     ["a soft hyphen and word joiner", " ­⁠ "],
+    ["control characters", "\u0000\u0007 \u001b"],
   ])("is true for %s", (_name, query) => {
     expect(isBlankQuery(query)).toBe(true);
   });
@@ -46,6 +47,7 @@ describe("isBlankQuery", () => {
   it.each([
     ["a word", "hello"],
     ["text next to a zero-width space", "​hello"],
+    ["text next to a control character", "\u0007hello"],
     ["an emoji", "👍"],
   ])("is false for %s", (_name, query) => {
     expect(isBlankQuery(query)).toBe(false);
