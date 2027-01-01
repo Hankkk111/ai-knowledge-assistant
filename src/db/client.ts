@@ -23,6 +23,41 @@ export const DB_QUERY_TIMEOUT_MS = 10_000;
 export const DB_APPLICATION_NAME = "ai-knowledge-assistant";
 
 /**
+ * Most connections one pool opens, the same as pg's own default. Each Lambda
+ * instance and the EC2 server hold a pool of their own, so on a small
+ * database (e.g. a db.t4g.micro RDS instance allows about 80 connections) a
+ * few of them can use up max_connections and make Postgres refuse every new
+ * login with "too many clients already" (53300). DB_POOL_MAX lowers the cap.
+ */
+export const DEFAULT_DB_POOL_MAX = 10;
+export const MAX_DB_POOL_MAX = 100;
+
+/**
+ * Reads the optional DB_POOL_MAX. Only a plain whole number from 1 to
+ * MAX_DB_POOL_MAX is accepted; anything else ("abc", "0", "2.5", "500") is
+ * ignored with a warning that names it, and DEFAULT_DB_POOL_MAX is used.
+ * Passed to pg as is, "0" or "abc" would quietly become pg's default of 10
+ * and "1e9" an effectively unlimited pool, so a typo would look like the
+ * setting had no effect. Unset or blank is the normal case and is not
+ * reported.
+ */
+export function resolvePoolMax(
+  env: NodeJS.ProcessEnv = process.env,
+  warn: (message: string) => void = console.warn
+): number {
+  const raw = env.DB_POOL_MAX?.trim();
+  if (!raw) return DEFAULT_DB_POOL_MAX;
+
+  const max = /^\d+$/.test(raw) ? Number(raw) : NaN;
+  if (max >= 1 && max <= MAX_DB_POOL_MAX) return max;
+
+  warn(
+    `Ignoring DB_POOL_MAX=${JSON.stringify(raw)}: it must be a whole number from 1 to ${MAX_DB_POOL_MAX}. Using ${DEFAULT_DB_POOL_MAX}.`
+  );
+  return DEFAULT_DB_POOL_MAX;
+}
+
+/**
  * PGSSLMODE values node-postgres understands. pg reads PGSSLMODE itself (the
  * pool config sets no `ssl`), but it matches the value exactly and treats
  * anything else as unset, so a typo such as `required` or `REQUIRE` quietly
@@ -70,6 +105,7 @@ export function checkSslMode(
  * otherwise make pg look up " db.internal" (getaddrinfo ENOTFOUND) or log in
  * as a user that does not exist. DB_PASSWORD is passed through untouched,
  * since surrounding spaces can be part of a real password.
+ * DB_POOL_MAX caps the number of connections (see resolvePoolMax).
  */
 export function buildPoolConfig(
   env: NodeJS.ProcessEnv = process.env,
@@ -84,6 +120,7 @@ export function buildPoolConfig(
     connectionTimeoutMillis: DB_CONNECTION_TIMEOUT_MS,
     query_timeout: DB_QUERY_TIMEOUT_MS,
     application_name: DB_APPLICATION_NAME,
+    max: resolvePoolMax(env, warn),
   };
 }
 

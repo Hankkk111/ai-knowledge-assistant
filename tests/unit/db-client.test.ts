@@ -4,11 +4,14 @@ import {
   DB_APPLICATION_NAME,
   DB_CONNECTION_TIMEOUT_MS,
   DB_QUERY_TIMEOUT_MS,
+  DEFAULT_DB_POOL_MAX,
   DEFAULT_DB_PORT,
   KNOWN_SSL_MODES,
+  MAX_DB_POOL_MAX,
   buildPoolConfig,
   checkSslMode,
   pool,
+  resolvePoolMax,
 } from "../../src/db/client";
 
 test("buildPoolConfig uses the local Docker defaults when nothing is set", () => {
@@ -21,6 +24,7 @@ test("buildPoolConfig uses the local Docker defaults when nothing is set", () =>
     connectionTimeoutMillis: DB_CONNECTION_TIMEOUT_MS,
     query_timeout: DB_QUERY_TIMEOUT_MS,
     application_name: DB_APPLICATION_NAME,
+    max: DEFAULT_DB_POOL_MAX,
   });
 });
 
@@ -128,4 +132,32 @@ test("checkSslMode warns about a PGSSLMODE value pg would silently ignore", () =
     assert.ok(warnings[0].includes(JSON.stringify(value)), warnings[0]);
     assert.ok(warnings[0].includes("without TLS"), warnings[0]);
   }
+});
+
+test("resolvePoolMax uses pg's default of 10 without a warning when DB_POOL_MAX is unset or blank", () => {
+  const warnings: string[] = [];
+  assert.equal(resolvePoolMax({}, (m) => warnings.push(m)), 10);
+  assert.equal(resolvePoolMax({ DB_POOL_MAX: "" }, (m) => warnings.push(m)), 10);
+  assert.equal(resolvePoolMax({ DB_POOL_MAX: "  " }, (m) => warnings.push(m)), 10);
+  assert.deepEqual(warnings, []);
+});
+
+test("resolvePoolMax reads a whole number from 1 to MAX_DB_POOL_MAX", () => {
+  assert.equal(resolvePoolMax({ DB_POOL_MAX: "1" }), 1);
+  assert.equal(resolvePoolMax({ DB_POOL_MAX: " 4 " }), 4);
+  assert.equal(resolvePoolMax({ DB_POOL_MAX: String(MAX_DB_POOL_MAX) }), MAX_DB_POOL_MAX);
+});
+
+test("resolvePoolMax ignores invalid DB_POOL_MAX values and warns", () => {
+  for (const value of ["abc", "0", "-1", "2.5", "1e3", "0x10", String(MAX_DB_POOL_MAX + 1)]) {
+    const warnings: string[] = [];
+    assert.equal(resolvePoolMax({ DB_POOL_MAX: value }, (m) => warnings.push(m)), DEFAULT_DB_POOL_MAX, value);
+    assert.equal(warnings.length, 1, value);
+    assert.ok(warnings[0].startsWith(`Ignoring DB_POOL_MAX=${JSON.stringify(value)}`), warnings[0]);
+    assert.ok(warnings[0].endsWith(`Using ${DEFAULT_DB_POOL_MAX}.`), warnings[0]);
+  }
+});
+
+test("buildPoolConfig passes DB_POOL_MAX to the pool as max", () => {
+  assert.equal(buildPoolConfig({ DB_POOL_MAX: "3" }).max, 3);
 });
