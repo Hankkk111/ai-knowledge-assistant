@@ -107,6 +107,7 @@ Some of these tests also keep values that live in separate files in step, so cha
 - EMBEDDING_TIMEOUT_MS + ANSWER_TIMEOUT_MS (src/services/bedrockClient.ts) must be under the Lambda `timeout` in infra/lambda.tf, and the frontend's REQUEST_TIMEOUT_MS must be longer than it
 - CHAT_TIME_BUDGET_MS (src/handlers/chat.ts) must be under that Lambda `timeout` too, and leave time for an answer after the slowest possible embedding and database search
 - infra/ansible/roles/app/files/health-check.sh must be identical to scripts/health-check.sh
+- every environment variable read in src/ must appear in the configuration table above, and the table must not list one that is no longer read
 
 Type-check the backend and its unit tests (tsx runs the tests without type-checking them):
 
