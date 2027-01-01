@@ -1,4 +1,5 @@
 import { InvokeModelCommand } from "@aws-sdk/client-bedrock-runtime";
+import { isBlankText } from "../text";
 import { ANSWER_TIMEOUT_MS, decodeJsonBody, invokeModel } from "./bedrockClient";
 
 /**
@@ -53,7 +54,7 @@ export function parseAnswerResponse(body: unknown): string {
   // (U+200B) and control characters such as NUL in place; an answer made
   // only of those would reach the user as an empty-looking message, so treat
   // it like no text at all.
-  if (/^[\s\p{Cc}\p{Cf}]*$/u.test(text)) {
+  if (isBlankText(text)) {
     throw new Error("Bedrock response did not contain any generated text");
   }
 

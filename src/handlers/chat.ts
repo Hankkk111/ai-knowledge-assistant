@@ -3,6 +3,7 @@ import { embedText } from "../services/embedding";
 import { findRelevantChunks } from "../services/retrieval";
 import { generateAnswer, REFUSAL_ANSWER } from "../services/bedrock";
 import { ANSWER_TIMEOUT_MS } from "../services/bedrockClient";
+import { isBlankText } from "../text";
 import type { ChatRequest, ChatResponse } from "../types";
 
 // Returned when retrieval finds nothing, so the model is never asked to answer
@@ -13,12 +14,6 @@ export const NO_CONTEXT_ANSWER =
 
 // Upper bound on query length, to keep embedding and generation costs predictable.
 export const MAX_QUERY_LENGTH = 2000;
-
-// Matches text with no visible content: only whitespace, control characters
-// (category Cc, e.g. NUL or BEL, which JSON clients can send as \u0000
-// escapes and which render as nothing or as a replacement box) and Unicode
-// format characters (category Cf, e.g. U+200B ZERO WIDTH SPACE).
-const BLANK_TEXT = /^[\s\p{Cc}\p{Cf}]*$/u;
 
 // Matches an unpaired UTF-16 surrogate (category Cs). With the `u` flag a
 // correctly paired surrogate is read as one astral code point (e.g. an
@@ -395,7 +390,7 @@ export function createChatHandler(
     // (U+200B) or soft hyphen, which come along when text is copied from web
     // pages or documents. A query made only of those has nothing to search
     // for, so treat it like a blank one instead of paying for an embedding.
-    if (BLANK_TEXT.test(query)) {
+    if (isBlankText(query)) {
       res.status(400).json({ error: "query is required" });
       return;
     }
@@ -439,7 +434,7 @@ export function createChatHandler(
       // context.
       const chunks = dedupeChunks(
         (await deps.findRelevantChunks(queryEmbedding)).filter(
-          (c) => !BLANK_TEXT.test(c.content)
+          (c) => !isBlankText(c.content)
         )
       );
 
