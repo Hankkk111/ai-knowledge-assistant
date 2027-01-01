@@ -1,3 +1,4 @@
+import { isBlankText } from "./text";
 import type { Message } from "./types";
 
 /**
@@ -24,7 +25,7 @@ export function dropFailedQuestion(messages: Message[], query: string): Message[
  * "query is required", so the form doesn't offer to send it.
  */
 export function isBlankQuery(query: string): boolean {
-  return /^[\s\p{Cc}\p{Cf}]*$/u.test(query);
+  return isBlankText(query);
 }
 
 /**

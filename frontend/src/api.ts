@@ -1,3 +1,4 @@
+import { isBlankText } from "./text";
 import type { Source } from "./types";
 
 const DEPLOYED_API_BASE = "https://xum7phmpeg.execute-api.us-east-1.amazonaws.com";
@@ -87,11 +88,6 @@ export function parseRetryAfter(value: string | null): number | undefined {
   return seconds >= 1 && seconds <= 300 ? seconds : undefined;
 }
 
-// Text with nothing visible in it: only whitespace, control characters such
-// as NUL, and invisible format characters such as a zero-width space
-// (U+200B), all of which trim() leaves in place.
-const BLANK_TEXT = /^[\s\p{Cc}\p{Cf}]*$/u;
-
 async function readErrorMessage(res: Response): Promise<string | undefined> {
   try {
     const body = (await res.json()) as { error?: unknown; message?: unknown } | null;
@@ -102,7 +98,7 @@ async function readErrorMessage(res: Response): Promise<string | undefined> {
     // made only of invisible characters (e.g. a zero-width space) counts as
     // no message, or the UI would show an empty-looking error.
     for (const text of [body?.error, body?.message]) {
-      if (typeof text === "string" && !BLANK_TEXT.test(text)) return text.trim();
+      if (typeof text === "string" && !isBlankText(text)) return text.trim();
     }
   } catch {
     // Non-JSON body (e.g. a gateway error page); fall through.
@@ -123,7 +119,7 @@ async function readErrorMessage(res: Response): Promise<string | undefined> {
 export function parseChatResponse(body: unknown): ChatResponse {
   const { answer, sources } = (body ?? {}) as { answer?: unknown; sources?: unknown };
 
-  if (typeof answer !== "string" || BLANK_TEXT.test(answer)) {
+  if (typeof answer !== "string" || isBlankText(answer)) {
     throw new Error("API response did not contain an answer");
   }
 
@@ -134,7 +130,7 @@ export function parseChatResponse(body: unknown): ChatResponse {
           s !== null &&
           typeof (s as { documentId?: unknown }).documentId === "string" &&
           typeof (s as { snippet?: unknown }).snippet === "string" &&
-          !BLANK_TEXT.test((s as { snippet: string }).snippet)
+          !isBlankText((s as { snippet: string }).snippet)
       )
     : [];
 
