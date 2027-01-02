@@ -22,6 +22,15 @@ describe("parseChatResponse", () => {
     expect(parseChatResponse({ answer: "Paris" })).toEqual({ answer: "Paris", sources: [] });
   });
 
+  test("trims blank lines and spaces around the answer", () => {
+    expect(parseChatResponse({ answer: "\n\n  Paris\n\n", sources: [] }).answer).toBe("Paris");
+  });
+
+  test("keeps the indentation and line breaks inside the answer", () => {
+    const answer = "Steps:\n1. Open settings\n   - choose Keys\n2. Rotate";
+    expect(parseChatResponse({ answer: `\n${answer}\n` }).answer).toBe(answer);
+  });
+
   test("drops malformed source entries", () => {
     const result = parseChatResponse({
       answer: "Paris",

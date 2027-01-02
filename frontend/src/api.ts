@@ -111,7 +111,10 @@ async function readErrorMessage(res: Response): Promise<string | undefined> {
  * renders it. A proxy or gateway can answer 200 with something else (an HTML
  * page, `{}`), which would otherwise show up as a blank assistant message.
  * An answer with no visible text (empty, whitespace or only zero-width
- * characters) is rejected for the same reason.
+ * characters) is rejected for the same reason. The answer is trimmed: the
+ * chat renders it with its whitespace kept (whitespace-pre-wrap), so a
+ * leading or trailing line break from a proxy, or from a backend that does
+ * not trim it, would show up as a blank line inside the message.
  * Malformed source entries are dropped rather than failing the whole answer,
  * and so are sources whose snippet is blank: they would render as a bare
  * document label with no text, which looks like a rendering bug.
@@ -134,7 +137,7 @@ export function parseChatResponse(body: unknown): ChatResponse {
       )
     : [];
 
-  return { answer, sources: validSources };
+  return { answer: answer.trim(), sources: validSources };
 }
 
 // AbortSignal.timeout() aborts with a DOMException named "TimeoutError".
