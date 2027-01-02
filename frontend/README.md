@@ -31,6 +31,7 @@ Example, pointing a local build at another backend:
 - `src/errors.ts` – picks the error message shown to the user (API reason for 400/413, a "couldn't reach" message for other 4xx such as a wrong API path, a "busy, try again" message for 429/503, an "appear to be offline" message when a request fails with no network connection, timeout and generic failure messages).
 - `src/messages.ts` – removes a question that failed from the conversation, so retrying it from the input box doesn't show it twice, `restoreFailedQuestion()`, which puts it back in the box unless the user has already typed a new question, and `isBlankQuery()`, which keeps the Ask button disabled for a question of only whitespace or zero-width characters (the API would reject it as `query is required`).
 - `src/motion.ts` – picks smooth or instant scrolling to the latest message, honouring `prefers-reduced-motion`.
+- `src/text.ts` – `isBlankText()`, which treats text of only whitespace, control characters or invisible format characters (e.g. zero-width spaces) as blank; used for questions, answers, source snippets and API error text, matching the backend's `src/text.ts`.
 - `src/format.ts` – small display helpers (message count, characters left, short document labels).
 - `src/types.ts` – the `Message` and `Source` types shared by the UI and the API client.
 - `src/main.tsx` – mounts `App` into `#root`.

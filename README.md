@@ -236,6 +236,7 @@ BASE_URL defaults to the EC2 deployment; whitespace around it and trailing slash
 - src/index.ts, local dev entry point
 - src/port.ts, dev server port selection
 - src/shutdown.ts, graceful SIGTERM/SIGINT shutdown for the dev server
+- src/text.ts, isBlankText, the shared check for queries, chunks and answers with no visible text
 - src/lambda.ts, AWS Lambda entry point
 - src/handlers/chat.ts, chat request handler
 - src/services/bedrock.ts, Claude generation via Bedrock
@@ -252,6 +253,7 @@ BASE_URL defaults to the EC2 deployment; whitespace around it and trailing slash
 - frontend/src/*.test.ts, frontend unit tests (`npm test` in frontend/, Vitest)
 - frontend/src/format.ts, display text helpers (message count, characters left, source labels)
 - frontend/src/messages.ts, conversation history helpers (dropping a failed question before it is retried, detecting a blank question)
+- frontend/src/text.ts, isBlankText, the frontend's copy of the blank-text check (questions, answers, snippets and API error text)
 - frontend/src/motion.ts, picks smooth or instant scrolling for new messages based on prefers-reduced-motion
 - frontend/src/types.ts, chat message and source types
 - frontend/vite.config.ts, Vite config, including the dev-server proxy of /chat and /health to the local backend (API_PROXY_TARGET)
