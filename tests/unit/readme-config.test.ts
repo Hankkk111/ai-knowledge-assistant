@@ -62,3 +62,51 @@ test("the README configuration table lists no variable the API does not read", (
   const stale = [...variablesInReadmeTable()].filter((name) => !read.has(name)).sort();
   assert.deepEqual(stale, [], `remove these from the table in README.md: ${stale.join(", ")}`);
 });
+
+/**
+ * Source files that should each have an entry in the README's project
+ * structure list: every module under src/ and frontend/src/, except tests and
+ * type declaration files (those are covered by the `*.test.ts` entries, and
+ * vite-env.d.ts only declares Vite's types).
+ */
+function modulesNeedingAnEntry(): string[] {
+  const files = [
+    ...sourceFiles(join(root, "src")),
+    ...readdirSync(join(root, "frontend", "src"))
+      .filter((name) => /\.tsx?$/.test(name))
+      .map((name) => join(root, "frontend", "src", name)),
+  ];
+  return files
+    .filter((file) => !file.endsWith(".test.ts") && !file.endsWith(".d.ts"))
+    .map((file) => file.slice(root.length + 1).split("\\").join("/"))
+    .sort();
+}
+
+/** Paths at the start of each `- path, description` line under "## Project structure". */
+function pathsInProjectStructure(): Set<string> {
+  const readme = readFileSync(join(root, "README.md"), "utf8");
+  const start = readme.indexOf("## Project structure");
+  assert.ok(start >= 0, "README.md has no Project structure section");
+  const end = readme.indexOf("\n## ", start + 1);
+
+  const paths = new Set<string>();
+  for (const line of readme.slice(start, end === -1 ? undefined : end).split("\n")) {
+    const match = /^- ([^,\s]+),/.exec(line);
+    if (match) paths.add(match[1]);
+  }
+  return paths;
+}
+
+test("the module scan finds the files it is meant to find", () => {
+  const found = modulesNeedingAnEntry();
+  for (const file of ["src/app.ts", "src/handlers/chat.ts", "frontend/src/App.tsx", "frontend/src/api.ts"]) {
+    assert.ok(found.includes(file), file);
+  }
+  assert.ok(!found.some((file) => file.endsWith(".test.ts")), "tests are excluded");
+});
+
+test("every backend and frontend module is listed in the README project structure", () => {
+  const listed = pathsInProjectStructure();
+  const missing = modulesNeedingAnEntry().filter((file) => !listed.has(file));
+  assert.deepEqual(missing, [], `add these to "Project structure" in README.md: ${missing.join(", ")}`);
+});
