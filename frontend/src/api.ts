@@ -117,7 +117,10 @@ async function readErrorMessage(res: Response): Promise<string | undefined> {
  * not trim it, would show up as a blank line inside the message.
  * Malformed source entries are dropped rather than failing the whole answer,
  * and so are sources whose snippet is blank: they would render as a bare
- * document label with no text, which looks like a rendering bug.
+ * document label with no text, which looks like a rendering bug. Each kept
+ * source is copied with only `documentId` and `snippet`, so whatever else an
+ * entry carries (extra fields from a proxy or a newer API) is not held in
+ * the conversation state under the Source type.
  */
 export function parseChatResponse(body: unknown): ChatResponse {
   const { answer, sources } = (body ?? {}) as { answer?: unknown; sources?: unknown };
@@ -127,14 +130,16 @@ export function parseChatResponse(body: unknown): ChatResponse {
   }
 
   const validSources = Array.isArray(sources)
-    ? sources.filter(
-        (s): s is Source =>
-          typeof s === "object" &&
-          s !== null &&
-          typeof (s as { documentId?: unknown }).documentId === "string" &&
-          typeof (s as { snippet?: unknown }).snippet === "string" &&
-          !isBlankText((s as { snippet: string }).snippet)
-      )
+    ? sources
+        .filter(
+          (s): s is Source =>
+            typeof s === "object" &&
+            s !== null &&
+            typeof (s as { documentId?: unknown }).documentId === "string" &&
+            typeof (s as { snippet?: unknown }).snippet === "string" &&
+            !isBlankText((s as { snippet: string }).snippet)
+        )
+        .map(({ documentId, snippet }) => ({ documentId, snippet }))
     : [];
 
   return { answer: answer.trim(), sources: validSources };

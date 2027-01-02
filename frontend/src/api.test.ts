@@ -45,6 +45,16 @@ describe("parseChatResponse", () => {
     expect(result.sources).toEqual([{ documentId: "doc-1", snippet: "ok" }]);
   });
 
+  test("keeps only documentId and snippet on each source", () => {
+    const result = parseChatResponse({
+      answer: "Paris",
+      sources: [{ documentId: "doc-1", snippet: "ok", score: 0.12, content: "full chunk text" }],
+    });
+
+    expect(result.sources).toEqual([{ documentId: "doc-1", snippet: "ok" }]);
+    expect(Object.keys(result.sources[0])).toEqual(["documentId", "snippet"]);
+  });
+
   test("drops sources whose snippet has no visible text", () => {
     const result = parseChatResponse({
       answer: "Paris",
