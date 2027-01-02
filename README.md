@@ -174,7 +174,7 @@ The chat UI gives up on a /chat request after 45 seconds (REQUEST_TIMEOUT_MS in 
 | Network failure while the browser reports no connection (`navigator.onLine` is false) | You appear to be offline, check your internet connection |
 | Network failure or any other 4xx (e.g. 403/404 from a wrong VITE_API_BASE) | Couldn't reach the knowledge base, check the API |
 
-A 200 response without a non-blank `answer` string is treated as an error too, and sources that are malformed or have a blank snippet are dropped rather than shown.
+A 200 response without a non-blank `answer` string is treated as an error too, and sources that are malformed or have a blank snippet are dropped rather than shown. The answer is trimmed before it is shown, so a leading or trailing line break (e.g. added by a proxy) doesn't appear as a blank line in the message, and each source keeps only its `documentId` and `snippet`.
 
 ## Infrastructure deployment
 
